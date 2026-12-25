@@ -25,7 +25,8 @@ export const CHU = {
     chung: 'Chưa làm được việc này. Các trang đã lưu vẫn còn. Hãy thử lại.',
     khongLuu: 'Trình duyệt không cho lưu trên máy, có thể đang duyệt riêng tư. Đóng trang là mất.',
     chiAnh: 'Chỗ này chỉ nhận ảnh. Muốn sửa tệp PDF, mở mục Công cụ.',
-    tepKhoa: 'Tệp này đang khóa bằng mật khẩu nên chưa sửa được.'
+    tepKhoa: 'Tệp này đang khóa bằng mật khẩu nên chưa sửa được.',
+    oNhap: 'Tệp có ô nhập mà máy chưa đọc được chữ bên trong. Hãy mở bằng ứng dụng gốc, in ra PDF rồi thử lại.'
   },
   hoSo: {
     'cong-van': 'Công văn',
@@ -242,6 +243,7 @@ export const CHU = {
     dat: 'Mật khẩu mở tệp',
     lai: 'Gõ lại mật khẩu',
     ngan: 'Mật khẩu cần từ 6 ký tự.',
+    kyTuLa: 'Mật khẩu có ký tự lạ. Hãy chỉ dùng chữ, số và dấu thường gặp.',
     khac: 'Hai lần gõ chưa giống nhau.',
     nhac: 'Khóa bằng AES-256. Quên mật khẩu thì không mở lại được, máy không lưu mật khẩu.',
     nhacWindows: 'Một số trình đọc PDF có sẵn trên Windows không mở được tệp này. Hãy thử mở bằng Chrome.'

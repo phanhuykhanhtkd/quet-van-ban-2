@@ -17,7 +17,7 @@ export const trangMo = t => t.phan.some(p => (p.canhBao || []).some(k => k === '
 export const canXem = t => t.phan.some(p => (p.canhBao || []).some(k => k === 'mep' || k === 'goc'));
 
 /** Câu báo lỗi cho người dùng, không hiện mã lỗi trơ trọi */
-export const cauLoi = e => e && e.name === 'QuotaExceededError' ? CHU.loi.hetCho : e && e.message === 'tep' ? CHU.loi.tepHong : e && e.message === 'khoa' ? CHU.loi.tepKhoa : e && (e.message === 'mang' || e.message === 'luong' && !navigator.onLine) ? CHU.chung.khongMoDuoc : CHU.loi.chung;
+export const cauLoi = e => e && e.name === 'QuotaExceededError' ? CHU.loi.hetCho : e && e.message === 'tep' ? CHU.loi.tepHong : e && e.message === 'khoa' ? CHU.loi.tepKhoa : e && e.message === 'oNhap' ? CHU.loi.oNhap : e && (e.message === 'mang' || e.message === 'luong' && !navigator.onLine) ? CHU.chung.khongMoDuoc : CHU.loi.chung;
 
 /** Ngày kiểu Việt Nam: hôm nay, hôm qua, 23/12 */
 export const luc = t => { const d = new Date(t), n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return n < 1 ? CHU.taiLieu.homNay : n === 1 ? CHU.taiLieu.homQua : d.getDate() + '/' + (d.getMonth() + 1); };

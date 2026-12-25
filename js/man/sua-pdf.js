@@ -148,7 +148,7 @@ export function ve(o, [viec]) {
       for (const [a, b, w, h] of o1[i] || []) { const x0 = Math.floor(a * r.c.width) - 1, y0 = Math.floor(b * r.c.height) - 1; x.fillRect(x0, y0, Math.ceil((a + w) * r.c.width) + 1 - x0, Math.ceil((b + h) * r.c.height) + 1 - y0); }
       anh[i] = { jpeg: new Uint8Array(await (await thanhJpeg(r.c, 0.85)).arrayBuffer()), W: r.W, H: r.H }; con();
     }
-    tien(T.dangLam, 1); const kq = await goiPdf('che', { buf: t.buf, anh }, k => tien(T.dangLam, k)); con(); const lai = await moPdf(kq.buf); try { if (lai.numPages !== t.n) throw 0; for (const i of ds) if (await chuTrang(lai, i)) throw 0; } catch (e) { bao(T.cheLoi); throw new Error('da-bao'); } finally { lai.destroy(); } return kq;
+    tien(T.dangLam, 1); const kq = await goiPdf('che', { buf: t.buf, anh, che }, k => tien(T.dangLam, k)); con(); const lai = await moPdf(kq.buf); try { if (lai.numPages !== t.n) throw 0; for (const i of ds) if (await chuTrang(lai, i)) throw 0; } catch (e) { bao(T.cheLoi); throw new Error('da-bao'); } finally { lai.destroy(); } return kq;
   }
 
   /* ---------- 3. tệp mới ---------- */
