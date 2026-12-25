@@ -1,22 +1,24 @@
 /* Ghi PDF 1.4 từ các ảnh JPEG, tên tệp tiếng Việt, gói nhiều ảnh thành một tệp zip. Không dùng thư viện ngoài. Đơn vị: mm. */
+import { phongRong, lenhChu } from './lop-chu.js';
 const PT = 72 / 25.4, so = v => String(Math.round(v * 100) / 100), HAI = n => String(n).padStart(2, '0');
 const byte = s => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
 const hex16 = s => { let r = 'FEFF'; for (let i = 0; i < s.length; i++) r += s.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase(); return '<' + r + '>'; };
 /** Bề rộng chữ số Times là nửa cỡ chữ */
 const CHU_SO = 13, LE_SO = 12;
 
-/** ds: [{ jpeg: Uint8Array, w, h, trang: [rộng, cao], dat: [x, y, rộng, cao], so?: số trang }]. Trả các mảnh để ghép thành Blob */
+/** ds: [{ jpeg: Uint8Array, w, h, trang: [rộng, cao], dat: [x, y, rộng, cao], so?: số trang, chu?: [chữ có vị trí] }]. Trả các mảnh để ghép thành Blob */
 export function ghiPdf(ds, { ten = '', luc = new Date() } = {}) {
   const phan = [], vt = [0]; let dai = 0, soDt = 4;
   const them = x => { const u = typeof x === 'string' ? byte(x) : x; phan.push(u); dai += u.length; }, dt = (n, nd) => { vt[n] = dai; them(n + ' 0 obj\n'); nd.forEach(them); them('\nendobj\n'); };
-  them('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'); const trang = [];
+  them('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'); const trang = [], cc = ds.some(t => t.chu && t.chu.length); if (cc) { phongRong(5).forEach(([n, nd]) => dt(n, nd)); soDt = 10; }
   for (const t of ds) {
     const anh = ++soDt, nd = ++soDt, tr = ++soDt, [x, y, w, h] = t.dat, [W, H] = t.trang;
     dt(anh, ['<</Type/XObject/Subtype/Image/Width ' + t.w + '/Height ' + t.h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + t.jpeg.length + '>>\nstream\n', t.jpeg, '\nendstream']);
     let l = 'q ' + so(w * PT) + ' 0 0 ' + so(h * PT) + ' ' + so(x * PT) + ' ' + so((H - y - h) * PT) + ' cm /A Do Q';
     if (t.so) l += '\nBT /F ' + CHU_SO + ' Tf 0 g ' + so(W * PT / 2 - String(t.so).length * CHU_SO / 4) + ' ' + so((H - LE_SO) * PT) + ' Td (' + t.so + ') Tj ET';
+    if (t.chu && t.chu.length) l += '\n' + lenhChu(t.chu, t.dat, H);
     dt(nd, ['<</Length ' + l.length + '>>\nstream\n' + l + '\nendstream']);
-    dt(tr, ['<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + so(W * PT) + ' ' + so(H * PT) + ']/Resources<</XObject<</A ' + anh + ' 0 R>>/Font<</F 4 0 R>>>>/Contents ' + nd + ' 0 R>>']); trang.push(tr);
+    dt(tr, ['<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + so(W * PT) + ' ' + so(H * PT) + ']/Resources<</XObject<</A ' + anh + ' 0 R>>/Font<</F 4 0 R' + (cc ? '/U 5 0 R' : '') + '>>>>/Contents ' + nd + ' 0 R>>']); trang.push(tr);
   }
   dt(1, ['<</Type/Catalog/Pages 2 0 R>>']); dt(2, ['<</Type/Pages/Count ' + trang.length + '/Kids[' + trang.map(n => n + ' 0 R').join(' ') + ']>>']);
   dt(3, ['<</Title' + hex16(ten) + '/CreationDate(D:' + luc.getUTCFullYear() + [luc.getUTCMonth() + 1, luc.getUTCDate(), luc.getUTCHours(), luc.getUTCMinutes(), luc.getUTCSeconds()].map(HAI).join('') + 'Z)>>']);
@@ -45,3 +47,5 @@ export function goiZip(ds, luc = new Date()) {
   }
   const n = muc.reduce((s, u) => s + u.length, 0); return [...phan, ...muc, khoi([[0x06054b50, 4], [0, 2], [0, 2], [ds.length, 2], [ds.length, 2], [n, 4], [dai, 4], [0, 2]])];
 }
+/** Dung lượng cho người đọc: 640 KB, 2,1 MB */
+export const nang = b => (b < 1e6 ? Math.max(1, Math.round(b / 1000)) + ' KB' : (b / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' MB');

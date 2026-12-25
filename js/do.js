@@ -7,9 +7,15 @@ import { nang } from './gui-tep.js';
 const T = CHU.bangDo, so = (v, l = 2) => v.toFixed(l).replace('.', ',');
 export function bangDo(mo) {
   const o = document.createElement('aside'); o.id = 'bang-do'; o.setAttribute('aria-label', T.tieuDe);
-  o.innerHTML = '<h2>' + T.tieuDe + '</h2><dl>' + [['mo', T.mo], ['may', T.may], ['mep', T.doMep], ['sach', T.sach], ['khung', T.khung], ['xuat', T.xuat], ['dau', T.xuatDau], ['net', T.net]].map(d => '<dt>' + d[1] + '</dt><dd data-d="' + d[0] + '">' + T.chua + '</dd>').join('') + '</dl><p>' + T.ghiChu + '</p><div><button data-v="lai">' + T.doLai + '</button><button data-v="xuat">' + T.doXuat + '</button><button data-v="gon">' + T.thuGon + '</button></div>';
+  o.innerHTML = '<h2>' + T.tieuDe + '</h2><dl>' + [['mo', T.mo], ['may', T.may], ['mep', T.doMep], ['sach', T.sach], ['khung', T.khung], ['xuat', T.xuat], ['dau', T.xuatDau], ['net', T.net], ['sap', T.sap]].map(d => '<dt>' + d[1] + '</dt><dd data-d="' + d[0] + '">' + T.chua + '</dd>').join('') + '</dl><p>' + T.ghiChu + '</p><div><button data-v="lai">' + T.doLai + '</button><button data-v="xuat">' + T.doXuat + '</button><button data-v="gon">' + T.thuGon + '</button></div>';
   document.body.append(o); const d = k => o.querySelector('[data-d=' + k + ']'), ghi = (k, chu) => { if (d(k).textContent !== chu) d(k).textContent = chu; };
   let moc = [], lau = 0, khung = 0;
+  /* Trang tự tải lại: khi rời trang bình thường, trình duyệt luôn báo pagehide và dấu được gỡ. Còn dấu lúc mở lên nghĩa là lần trước trang chết đột ngột.
+   * Dấu nằm trong phiên của thẻ này, đóng thẻ là hết. */
+  const KS = 'qv2-do-song', docS = () => { try { return JSON.parse(sessionStorage.getItem(KS)) || {}; } catch (e) { return {}; } }, ghiS = x => { try { sessionStorage.setItem(KS, JSON.stringify(x)); } catch (e) { /* không có chỗ ghi thì thôi */ } }, tenMan = () => { const h = document.querySelector('#cho h1'); return h ? h.textContent : ''; };
+  const s0 = docS(); if (s0.song) { s0.n = (s0.n || 0) + 1; s0.cuoi = { luc: s0.song, man: s0.man, an: s0.an }; } const veSap = () => { const c = s0.cuoi; ghi('sap', c ? dien(c.an ? T.sapNen : T.sapSo, { n: s0.n, gio: new Date(c.luc).toLocaleTimeString('vi-VN'), man: c.man }) : T.sapChua); d('sap').classList.toggle('xau', !!c); };
+  let roi = false; const danhDau = () => { if (!roi) ghiS({ n: s0.n, cuoi: s0.cuoi, song: Date.now(), man: tenMan(), an: document.hidden }); }; danhDau(); veSap(); setInterval(danhDau, 1000); document.addEventListener('visibilitychange', danhDau); addEventListener('hashchange', () => setTimeout(danhDau, 100));
+  addEventListener('pagehide', () => { roi = true; ghiS({ n: s0.n, cuoi: s0.cuoi }); }); addEventListener('pageshow', () => { roi = false; danhDau(); });
 
   new MutationObserver(ds => ds.forEach(m => {
     const e = m.target.dataset; if (m.attributeName === 'data-nhip') moc.push(performance.now());

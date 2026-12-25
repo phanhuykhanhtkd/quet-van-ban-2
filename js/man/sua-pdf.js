@@ -9,6 +9,7 @@ import { moPdf, veTrang, thanhJpeg, chuTrang } from '../doc-pdf.js';
 import { hoSoThanhPdf } from '../xuat.js';
 import { tenTep } from '../pdf.js';
 import { chiaSe, luuTep, nang } from '../gui-tep.js';
+import { chonHoSo } from '../chon-ho-so.js';
 import { keoThuTu } from '../keo.js';
 import { khungXem } from '../xem-pdf.js';
 import { oMatKhau, docMatKhau } from '../mat-khau.js';
@@ -54,9 +55,7 @@ export function ve(o, [viec]) {
     const x = await goiPdf('xem', { buf }), t = { id, ten, buf, n: x.n, nang: buf.byteLength, kySo: x.kySo, thu: {}, pdf: await moPdf(buf) }; if (V.nhieu) tep.push(t); else tep = [t];
   }
   async function themHoSo() {
-    const ds = conDo(); let id = ''; const nghe = e => { const b = e.target.closest('[data-chon]'); if (b) { id = b.dataset.chon; document.querySelector('.hop').close('1'); } };
-    document.addEventListener('click', nghe); await hoi(T.chonHoSo, { nut: CHU.chung.huy, huy: false, than: '<div class="ds-ho-so">' + ds.map(h => '<button type="button" data-chon="' + h.id + '"><strong>' + sach(h.ten) + '</strong><small>' + dien(CHU.suaPdf.trangTep, { n: h.trang.length, nang: CHU.hoSo[h.loai] }) + '</small></button>').join('') + '</div>' }); document.removeEventListener('click', nghe);
-    const h = ds.find(x => x.id === id); if (!h) return; if (h.trang.some(t => t.moi || t.phan.some(p => p.cho))) return bao(X.conCho); const cu = tep.slice();
+    const h = await chonHoSo(); if (!h) return; if (h.trang.some(t => t.moi || t.phan.some(p => p.cho))) return bao(X.conCho); const cu = tep.slice();
     await chay(dien(T.dangQuet, { n: 1, tong: h.trang.length }), async (con, khiDung) => { const f = await hoSoThanhPdf(h, (n, tong) => tien(dien(T.dangQuet, { n: Math.min(n + 1, tong), tong }), n / tong), khiDung); con(); await mot(f[0]); tep[tep.length - 1].ten = h.ten; }, () => { tep = cu; tep.length ? veSua() : veChon(); }) && veSua();
   }
 

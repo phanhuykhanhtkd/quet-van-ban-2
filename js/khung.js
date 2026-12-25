@@ -4,15 +4,15 @@ import { CHU, dien } from './chu.js';
 import { hinh } from './hinh.js';
 import { thanhHtml } from './khuon.js';
 import * as trangChu from './man/trang-chu.js';
-import { S, khoiDong, themAnh, theoDoi, ganThu, chon, cauLoi } from './du-lieu.js';
+import { S, khoiDong, themAnh, theoDoi, ganThu, chon, cauLoi, boNho } from './du-lieu.js';
 import { sanSang } from './may.js';
 
 const $ = id => document.getElementById(id);
-/* thanh: mục sáng trên thanh dưới (không có thì ẩn thanh trên điện thoại); rong: trên máy tính dùng cả phần bên phải; cha: màn hình quay về; mau: còn là dữ liệu mẫu */
+/* thanh: mục sáng trên thanh dưới (không có thì ẩn thanh trên điện thoại); rong: trên máy tính dùng cả phần bên phải; cha: màn hình quay về */
 const MAN = {
   'trang-chu': { thanh: 'trang-chu' }, 'tai-lieu': { thanh: 'tai-lieu' }, 'cong-cu': { thanh: 'cong-cu' },
   'chup': { rong: true, toi: true, cha: 'trang-chu' }, 'chinh-sua': { rong: true, cha: 'sap-xep' }, 'sap-xep': { cha: 'trang-chu' }, 'xuat-tep': { cha: 'sap-xep' }, 'sua-pdf': { rong: true, cha: 'cong-cu' },
-  'chuyen-doi': { cha: 'cong-cu', mau: true }, 'nhan-dang': { cha: 'cong-cu', mau: true }, 'gui-may-tinh': { cha: 'trang-chu', mau: true }
+  'chuyen-doi': { cha: 'cong-cu' }, 'nhan-dang': { cha: 'cong-cu' }, 'gui-may-tinh': { cha: 'trang-chu' }, 'doc-qr': { cha: 'cong-cu' }
 };
 const daTai = { 'trang-chu': Promise.resolve(trangChu) };
 const tai = ten => daTai[ten] || (daTai[ten] = import('./man/' + ten + '.js').catch(e => { delete daTai[ten]; throw e; }));
@@ -26,14 +26,16 @@ export function bao(chu, nut) {
   o.classList.add('hien'); clearTimeout(hBao); if (!nut || !nut.mai) hBao = setTimeout(() => o.classList.remove('hien'), nut ? 8000 : Math.max(2600, chu.length * 65));
 }
 export const baoLoi = e => bao(cauLoi(e));
+/** Bộ nhớ sắp đầy thì nói trước khi quét, không để tới giữa chừng mới báo */
+async function baoDay() { const b = await boNho(); if (b && b.gan) bao(dien(CHU.loi.sapDay, { n: Math.max(1, Math.round((b.tong - b.dung) / 1e6)) }), { chu: CHU.dieuHuong.taiLieu, lam: () => { location.hash = '#/tai-lieu'; } }); }
 /** Hỏi một câu. nhap: chữ có sẵn trong ô nhập (không có ô nếu bỏ trống). Trả chữ đã nhập, true, hoặc null khi hủy */
-export function hoi(cau, { nut, nhap, than, huy = true } = {}) {
+export function hoi(cau, { nut, nhap, than, huy = true, nham } = {}) {
   return new Promise(ok => {
-    const h = document.createElement('dialog'); h.className = 'hop'; h.innerHTML = '<form method="dialog"><h2></h2>' + (nhap !== undefined ? '<input type="text" autocomplete="off" enterkeyhint="done">' : '') + (than || '') + '<div class="doi">' + (huy ? '<button class="nut phu" value="">' + CHU.chung.huy + '</button>' : '') + '<button class="nut chinh" value="1">' + (nut || CHU.chung.xong) + '</button></div></form>';
+    const h = document.createElement('dialog'); h.className = 'hop'; h.innerHTML = '<form method="dialog"><h2></h2>' + (nhap !== undefined ? '<input type="text" autocomplete="off" enterkeyhint="done">' : '') + (than || '') + '<div class="doi">' + (huy ? '<button class="nut phu" value="">' + CHU.chung.huy + '</button>' : '') + '<button class="nut chinh" value="1"' + (nham ? ' autofocus' : '') + '>' + (nut || CHU.chung.xong) + '</button></div></form>';
     h.querySelector('h2').textContent = cau; const i = h.querySelector('input[type=text]'); if (i) { i.value = nhap; i.setAttribute('aria-label', cau); }
     h.querySelector('form').onsubmit = e => { e.preventDefault(); h.close(e.submitter ? e.submitter.value : '1'); };
     h.onclick = e => { if (e.target === h) h.close(''); };
-    h.onclose = () => { h.remove(); ok(h.returnValue ? (i ? i.value.trim() || null : true) : null); }; document.body.append(h); h.showModal(); if (i) i.select();
+    h.onclose = () => { h.remove(); ok(h.returnValue ? (i ? i.value.trim() || null : h.returnValue === '1' || h.returnValue) : null); }; document.body.append(h); h.showModal(); if (i) i.select();
   });
 }
 
@@ -49,11 +51,11 @@ export const nutLui = () => '<a class="nut-hinh" data-lui href="#/' + (MAN[nay].
 export const dauMan = chu => '<header class="dau">' + nutLui() + '<h1 tabindex="-1">' + chu + '</h1></header>';
 export const sach = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');   // tên hồ sơ do người dùng gõ
 /* ---------- thêm ảnh có sẵn ---------- */
-export async function themTep(ds, { moi, loai = 'cong-van' } = {}) {
+export async function themTep(ds, { moi, loai = 'cong-van', toi = 'sap-xep' } = {}) {
   const anh = [...ds].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)); if (!anh.length) return bao(CHU.loi.chiAnh);
   if (moi) chon(null); let n = 0, loi = null;
   for (const f of anh) { bao(dien(CHU.trangChu.dangThem, { n: ++n, tong: anh.length })); try { await themAnh(f, { loai }).xong; } catch (e) { loi = e; } }
-  if (loi) baoLoi(loi); else $('bao').classList.remove('hien'); if (S.hs && S.hs.trang.length) { if (nay === 'sap-xep') return; location.hash = '#/sap-xep'; }
+  if (loi) baoLoi(loi); else { $('bao').classList.remove('hien'); baoDay(); } if (S.hs && S.hs.trang.length) { if (nay === 'sap-xep') return; if (toi === 'sap-xep') location.hash = '#/sap-xep'; else thayCho(toi); }
 }
 
 /* ---------- chuyển màn hình ---------- */
@@ -77,7 +79,7 @@ async function chuyen() {
   const lop = () => { for (const k of ['toi', 'rong']) document.body.classList.toggle(k, !!c[k]); document.body.classList.toggle('co-thanh', !!c.thanh); };
   if (san && ten === 'trang-chu') { lop(); o = san; delete o.dataset.san; don = m.ve(o, ts, true) || null; }   // Trang chủ đã có sẵn trong index.html: chỉ gắn việc
   else { o.className = 'man man-' + ten + (vet.length > 1 || lui ? (lui ? ' vao-trai' : ' vao-phai') : ''); don = m.ve(o, ts) || null; hienDan(o, l); await nhuong(); if (l !== luot) return; lop(); $('cho').replaceChildren(o); await nhuong(); if (l !== luot) return; }
-  veBen(); if (c.mau) bao(CHU.chung.duLieuMau);
+  veBen(); if (ten === 'chup') baoDay();
   $('thanh').querySelectorAll('a').forEach(a => { if (a.hash === '#/' + (c.thanh || ten) || c.toi && a.className === 'quet') a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const h = o.querySelector('h1'); document.title = ten === 'trang-chu' ? CHU.chung.tenTrang : h.textContent + ' · ' + CHU.chung.tenTrang;
   if (vet.length > 1 || lui) h.focus({ preventScroll: true });
@@ -88,8 +90,7 @@ async function chuyen() {
 export const thayCho = d => { vet.pop(); location.replace('#/' + d); };
 addEventListener('hashchange', chuyen);
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-lui],[data-chua]'); if (!a) return;
-  if ('chua' in a.dataset) { e.preventDefault(); return bao(CHU.chung.chuaLam); }
+  const a = e.target.closest('[data-lui]'); if (!a) return;
   if (vet.length > 1) { e.preventDefault(); history.back(); }        // có đường đi thì về đúng chỗ vừa rời
 });
 document.addEventListener('change', e => { const i = e.target; if (!i.matches('input[type=file][data-them]')) return; const ds = [...i.files]; i.value = ''; if (ds.length) themTep(ds, { moi: i.dataset.them === 'moi' }); });

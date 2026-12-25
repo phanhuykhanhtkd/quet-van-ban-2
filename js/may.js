@@ -1,10 +1,10 @@
 /* Gọi việc sang Web Worker. Luồng 'mat' lo khung ngắm, 'tay' lo ảnh cỡ lớn, để khung viền không đứng khi đang xử lý trang.
- * Luồng 'xuat' (xuất trang) và 'pdf' (sửa PDF) chỉ dựng khi cần, bấm Dừng là tắt hẳn. */
+ * Luồng 'xuat' (xuất trang) và 'pdf' (sửa PDF), 'doi' (chuyển đổi tệp), 'qr' (mã QR) chỉ dựng khi cần, bấm Dừng là tắt hẳn. */
 const LUONG = {}; let so = 0;
-const VE = v => v === 'ngam' || v === 'phangNhanh' ? 'mat' : v === 'xuat' || v === 'giay' ? 'xuat' : 'tay';
+const VE = v => v === 'ngam' || v === 'phangNhanh' ? 'mat' : v === 'xuat' || v === 'giay' || v === 'doc' ? 'xuat' : 'tay';
 function luong(ten) {
   if (LUONG[ten]) return LUONG[ten];
-  const w = new Worker(new URL(ten === 'pdf' ? './tho-pdf.js' : './tho.js', import.meta.url)), cho = new Map(), L = LUONG[ten] = { w, cho };
+  const w = new Worker(new URL(ten === 'pdf' ? './tho-pdf.js' : ten === 'doi' ? './tho-doi.js' : ten === 'qr' ? './tho-qr.js' : './tho.js', import.meta.url)), cho = new Map(), L = LUONG[ten] = { w, cho };
   w.onmessage = async e => {
     const m = e.data; if (m.tien !== undefined) { const c = cho.get(m.id); if (c && c.tien) c.tien(m.tien); return; }
     if (m.nho) { try { const kq = await NHO[m.viec](m.dl); w.postMessage({ traNho: m.nho, kq }, kq.px ? [kq.px.buffer] : []); } catch (x) { w.postMessage({ traNho: m.nho, loi: String(x.message || x) }); } return; }

@@ -2,13 +2,14 @@
 import { CHU } from './chu.js';
 import { bao } from './khung.js';
 const T = CHU.guiTep;
-export const nang = b => (b < 1e6 ? Math.max(1, Math.round(b / 1000)) + ' KB' : (b / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' MB');
+export { nang } from './pdf.js';
+/** Tệp chờ gửi sang máy tính, màn trước đặt vào rồi mở màn Gửi */
+export const choGui = { ds: [] };
 export const chiaSeDuoc = ds => { try { return !!navigator.canShare && navigator.canShare({ files: ds }); } catch (e) { return false; } };
+/** Kết quả thật của bảng chia sẻ: xong | huy | cham (máy đòi chạm lại) | khong (máy không chia sẻ được) */
+export async function chiaSeKq(ds) { if (!chiaSeDuoc(ds)) return 'khong'; try { await navigator.share({ files: ds }); return 'xong'; } catch (e) { return e.name === 'AbortError' ? 'huy' : e.name === 'NotAllowedError' ? 'cham' : 'khong'; } }
 /** Trả false khi máy đòi chạm lại (bảng chia sẻ chỉ mở được ngay sau một lần chạm) */
-export async function chiaSe(ds) {
-  if (!chiaSeDuoc(ds)) { bao(T.khongChiaSe); return true; }
-  try { await navigator.share({ files: ds }); return true; } catch (e) { if (e.name === 'AbortError') return true; if (e.name === 'NotAllowedError') return false; bao(T.khongChiaSe); return true; }
-}
+export async function chiaSe(ds) { const k = await chiaSeKq(ds); if (k === 'khong') bao(T.khongChiaSe); return k !== 'cham'; }
 export function luuTep(f) {
   const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); bao(T.daLuu);
 }

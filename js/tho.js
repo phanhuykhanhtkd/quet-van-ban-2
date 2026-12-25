@@ -76,6 +76,20 @@ function nuaChuan(p) {
   const w = p.w >> 1, h = p.h >> 1, q = new Uint16Array(w * h * 4), Q = p.chuan; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, i = (y * 2 * p.w + x * 2) * 4, j = i + p.w * 4; for (let e = 0; e < 4; e++) q[o + e] = (Q[i + e] + Q[i + 4 + e] + Q[j + e] + Q[j + 4 + e]) >> 2; } return p.nua = { q, w, h };
 }
 
+/** Xóa nét đỏ của con dấu (vùng đỏ gần tròn hoặc gần vuông, cạnh 15 đến 60 mm), giữ chữ đen nằm dưới. mm: số điểm ảnh mỗi mi-li-mét. Trả số con dấu */
+function boDau(px, w, h, mm) {
+  const G = Math.max(2, Math.round(mm * 2)), nw = Math.ceil(w / G), nh = Math.ceil(h / G), dem = new Uint16Array(nw * nh), do1 = (i, n) => px[i] - Math.max(px[i + 1], px[i + 2]) > n; let ra = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (do1((y * w + x) * 4, 45)) dem[(y / G | 0) * nw + (x / G | 0)]++;
+  const qua = new Uint8Array(nw * nh), can = G * G * 0.05;
+  for (let k = 0; k < qua.length; k++) {
+    if (qua[k] || dem[k] < can) continue; const h1 = [k]; qua[k] = 1; let x0 = nw, x1 = 0, y0 = nh, y1 = 0;
+    while (h1.length) { const c = h1.pop(), cx = c % nw, cy = c / nw | 0; x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy); for (let b = Math.max(0, cy - 2); b <= Math.min(nh - 1, cy + 2); b++) for (let a = Math.max(0, cx - 2); a <= Math.min(nw - 1, cx + 2); a++) { const n = b * nw + a; if (!qua[n] && dem[n] >= can) { qua[n] = 1; h1.push(n); } } }
+    const rong = (x1 - x0 + 1) * G / mm, cao = (y1 - y0 + 1) * G / mm; if (rong < 15 || cao < 15 || rong > 60 || cao > 60) continue; ra++;
+    for (let y = Math.max(0, (y0 - 1) * G); y < Math.min(h, (y1 + 2) * G); y++) for (let x = Math.max(0, (x0 - 1) * G); x < Math.min(w, (x1 + 2) * G); x++) { const i = (y * w + x) * 4; if (do1(i, 18)) px[i] = px[i + 1] = px[i + 2] = 255; }
+  }
+  return ra;
+}
+
 let truoc = null, MO = null;                                         // khung ngắm trước; trang đang mở để chỉnh
 const VIEC = {
   /** Một khung ngắm (ảnh thu nhỏ cạnh dài 480) và một mảnh cỡ thật để đo độ nét */
@@ -109,6 +123,14 @@ const VIEC = {
     } else { const T = await dungPhang(t, canh); px = apLoc(T, t); w = T.W; h = T.H; }
     return { sau: maHoa(px, w, h, d.q).then(jpeg => Object.assign(g, { dung: dpi, jpeg, w, h })) };              // mã hóa JPEG gối đầu với trang sau
   },
+  /** Ảnh xám để máy đọc chữ: đã khử bóng, nắn thẳng, bỏ con dấu. Tọa độ chữ tính theo ảnh này trùng khít trang khi xuất */
+  async doc(d) {
+    const t = Object.assign({}, d.trang, { loc: 'mau', trang: 70, dam: 50 }), g = giay(t), T = await dungPhang(t, Math.round(Math.max(g.dat[2], g.dat[3]) / 25.4 * d.dpi)), px = apLoc(T, t), w = T.W, h = T.H, dau = boDau(px, w, h, w / g.dat[2]);
+    for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+    return { buf: await maHoa(px, w, h, 0.92), w, h, dau, dpi: g.dpi };
+  },
+  /** Ảnh trang PDF quét sẵn: chỉ bỏ con dấu và đổi sang xám */
+  async docAnh(d) { const s = await moAnh(d.buf, 9999), { px, w, h } = s, dau = boDau(px, w, h, d.mm); for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8; return { buf: await maHoa(px, w, h, 0.92), w, h, dau }; },
   /** Ảnh chọn từ máy để ghép vào PDF: mã hóa lại nên không còn vị trí, thông tin máy */
   async anhPdf(d) { const s = await moAnh(d.buf, 8, 2480); return { jpeg: s.jpeg, w: s.W, h: s.H }; },
   /** Hình chữ ký tay trên giấy trắng thành nét mực trong suốt. Mực đỏ bị bỏ hẳn: công cụ này không tách con dấu */

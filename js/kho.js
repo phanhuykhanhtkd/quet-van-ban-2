@@ -23,14 +23,21 @@ const lay = (b, k) => gd([b], 'readonly', (t, o) => { t.objectStore(b).get(k).on
 export const docAnh = k => lay('anh', k), docThu = k => lay('thu', k);
 export const tatCa = () => gd(['ho-so'], 'readonly', (t, o) => { t.objectStore('ho-so').getAll().onsuccess = e => { o.kq = e.target.result; }; });
 /** Đọc hồ sơ mới nhất, sửa, ghi lại, kèm ảnh, trong cùng một giao dịch.
- * them: { anh: { khóa: dữ liệu }, thu: {…}, xoaAnh: […], xoaThu: […] }; moi: hồ sơ dùng khi chưa có; sua trả false thì bỏ, không ghi gì. */
+ * them: { anh: { khóa: dữ liệu }, thu: {…}, xoaAnh: […], xoaThu: […] }; giuSua: không tính là vừa sửa; moi: hồ sơ dùng khi chưa có; sua trả false thì bỏ, không ghi gì. */
 export const suaHoSo = (id, sua, them = {}, moi) => gd(BANG, 'readwrite', (t, o) => {
   const h = t.objectStore('ho-so');
   h.get(id).onsuccess = e => {
     const r = e.target.result || moi; if (!r || sua(r) === false) return;
-    r.sua = Date.now(); h.put(r, id); o.kq = r;
+    if (!them.giuSua) r.sua = Date.now(); h.put(r, id); o.kq = r;
     for (const b of ['anh', 'thu']) { const s = t.objectStore(b); for (const k in them[b] || {}) s.put(them[b][k], k); }
     (them.xoaAnh || []).forEach(k => t.objectStore('anh').delete(k)); (them.xoaThu || []).forEach(k => t.objectStore('thu').delete(k));
+  };
+});
+/** Xóa hẳn một hồ sơ cùng ảnh của nó, trừ ảnh hồ sơ khác còn dùng */
+export const xoaHan = id => gd(BANG, 'readwrite', t => {
+  const h = t.objectStore('ho-so'); h.getAll().onsuccess = e => {
+    const ma = r => [r.trang.flatMap(x => [...x.phan, x.moi].filter(Boolean).map(p => p.anh)), r.trang.map(x => x.id)], cu = e.target.result.find(r => r.id === id); if (!cu) return; const con = e.target.result.filter(r => r.id !== id).map(ma), bo = ma(cu); h.delete(id);
+    ['anh', 'thu'].forEach((b, i) => { const giu = new Set(con.flatMap(c => c[i])); bo[i].forEach(k => { if (!giu.has(k)) t.objectStore(b).delete(k); }); });
   };
 });
 /** Dọn hồ sơ đã xóa hẳn và ảnh không còn trang nào dùng (sót lại khi trang bị đóng giữa chừng) */
