@@ -17,7 +17,7 @@ function coByte(u, s) { const b = [...s].map(c => c.charCodeAt(0)); let i = -1; 
 const chuCua = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return s; };
 const giaiMa = s => chuCua(s instanceof PDFRawStream ? P.decodePDFRawStream(s).decode() : s.getUnencodedContents());
 const laLuong = x => x && x.dict instanceof PDFDict;
-const quetTen = (s, d) => { for (const m of s.matchAll(/\/([^\s/[\]()<>{}%]+)/g)) d.add(m[1].replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))); };
+const quetTen = (s, d) => { for (const m of s.matchAll(/\/([^\0\t\n\f\r /[\]()<>{}%]+)/g)) d.add(m[1].replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))); };
 const giaiTen = s => s.slice(1).replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), tenCua = k => giaiTen(k.asString());
 /** Đọc đúng từng lệnh vẽ để biết trang gọi tên nào, thuộc nhóm nào. Bỏ qua chú thích, chuỗi chữ, dữ liệu ảnh nằm trong lệnh vẽ */
 const LENH = { Do: 'XObject', gs: 'ExtGState', Tf: 'Font', cs: 'ColorSpace', CS: 'ColorSpace', scn: 'Pattern', SCN: 'Pattern', sh: 'Shading', BDC: 'Properties', DP: 'Properties', ID: 'ColorSpace' };
@@ -37,8 +37,18 @@ function docLenh(s, dung = {}) {
 }
 const NHOM = ['XObject', 'Pattern', 'Shading', 'ExtGState', 'Font', 'ColorSpace', 'Properties'];
 /** Sổ dùng chung khi làm sạch một tệp. chat: đang che thông tin; mat: những thứ trang bị che có vẽ, trang nào cũng vẽ thì trang đó phải thành ảnh */
-const soXem = (chat, mat) => ({ chat, mat: mat || new Set(), qua: new Map(), loc: new Set(), oNhap: new Set() });
+const soXem = (chat, mat) => ({ chat, mat: mat || new Set(), dau: soDau(mat || []), anhO: new Set(), qua: new Map(), loc: new Set(), oNhap: new Set() });
 const BO = ['Metadata', 'PieceInfo', 'LastModified', 'StructParent', 'StructParents', 'OPI', 'Alternates', 'Ref', 'AF'];
+
+/* Hai bản giống hệt nhau nhưng là hai đối tượng riêng (tệp ghép từ nhiều bản sao): so bằng dấu vân tay của dữ liệu đã giải nén. */
+const byteCua = s => { if (!(s instanceof PDFRawStream)) return s.getUnencodedContents(); try { return P.decodePDFRawStream(s).decode(); } catch (e) { return s.contents; } };   // ảnh JPEG, fax: so nguyên dữ liệu nén
+const laAnh = s => s.dict.lookup(N('Subtype')) === N('Image'), coAnh = s => s.dict.lookup(N('Width')) + 'x' + s.dict.lookup(N('Height'));
+const soDauTay = new WeakMap(), dauTay = s => { let v = soDauTay.get(s); if (!v) { const u = byteCua(s); let a = 0x811c9dc5, b = 5381; for (let i = 0; i < u.length; i++) { a = Math.imul(a ^ u[i], 16777619); b = Math.imul(b, 33) + u[i] | 0; } v = u.length + ':' + (a >>> 0) + ':' + (b >>> 0); soDauTay.set(s, v); } return v; };
+/** Chỉ đặt khung và gọi tên thứ khác, tự nó không vẽ gì: q Q cm gs, thêm Do khi goi = true */
+const khongVe = (s, goi) => { let t; try { t = giaiMa(s); } catch (e) { return false; } if (/[(<%]/.test(t)) return false; return t.replace(/\/[^\0\t\n\f\r /[\]()<>{}%]*/g, ' ').split(/[\0\t\n\f\r ]+/).every(x => !x || /^([-+.\d]+|q|Q|cm|gs)$/.test(x) || goi && x === 'Do'); };
+function soDau(mat) { const r = { tay: new Set(), co: new Set() }; for (const s of mat) if (laAnh(s)) { r.co.add(coAnh(s)); r.tay.add(dauTay(s)); } else if (!khongVe(s, true)) r.tay.add(dauTay(s)); return r; }
+/** Luồng s có phải thứ trang bị che đã vẽ, hoặc một bản sao của nó */
+const cuaMat = (xem, s) => xem.mat.has(s) || xem.dau.tay.size > 0 && (!laAnh(s) || xem.dau.co.has(coAnh(s))) && xem.dau.tay.has(dauTay(s));
 
 /** Bản chép của Resources, chỉ giữ mục được lệnh vẽ trong nội dung chu gọi tới. Nhiều máy quét ghi chung một Resources cho mọi trang nên phải tỉa. */
 function tia(ctx, res, chu, xem) {
@@ -61,14 +71,15 @@ function tia(ctx, res, chu, xem) {
   return ra;
 }
 function sachKhung(ctx, s, xem) {
-  if (xem.mat.has(s)) throw new Error('chung'); if (xem.qua.has(s)) { if (xem.qua.get(s)) throw new Error('chung'); return; }
+  if (cuaMat(xem, s)) throw new Error('chung'); if (xem.qua.has(s)) { if (xem.qua.get(s)) throw new Error('chung'); return; }
   xem.qua.set(s, true); BO.forEach(k => s.dict.delete(N(k))); const rieng = s.dict.has(N('Resources')), d = !rieng && xem.chat && s.dict.lookup(N('Subtype')) !== N('Image') && docLenh(giaiMa(s)); if (d && d.anhTrong) throw new Error('phucTap');
   if (rieng) s.dict.set(N('Resources'), tia(ctx, s.dict.lookup(N('Resources')), giaiMa(s), xem)); xem.qua.set(s, false);
 }
 /** Mọi khung hình, ảnh, luồng lệnh mà trang bị che có vẽ, kể cả qua ghi chú. Thà gom dư: tên nào xuất hiện cũng tính */
 function gomMat(d, ds) {
-  const ctx = d.context, mat = new Set(), tuDien = x => x instanceof PDFDict ? x.entries().map(([a, b]) => [tenCua(a), ctx.lookup(b)]) : [];
-  const them = (s, cha) => { if (!laLuong(s) || mat.has(s)) return; mat.add(s); if (s.dict.lookup(N('Subtype')) !== N('Image')) theo(s.dict.lookup(N('Resources')) || cha, () => giaiMa(s)); const m = s.dict.lookup(N('SMask')); if (laLuong(m)) mat.add(m); };
+  const ctx = d.context, mat = new Set(), daQua = new Map(), tuDien = x => x instanceof PDFDict ? x.entries().map(([a, b]) => [tenCua(a), ctx.lookup(b)]) : [];
+  const them = (s, cha) => { if (!laLuong(s)) return; mat.add(s); for (const k of ['SMask', 'Mask']) { const m = s.dict.lookup(N(k)); if (laLuong(m)) mat.add(m); } if (laAnh(s)) return;
+    const r = s.dict.lookup(N('Resources')) || cha, q = daQua.get(s) || new Set(); if (q.has(r)) return; q.add(r); daQua.set(s, q); theo(r, () => giaiMa(s)); };   // khung hình mượn Resources của trang: mỗi trang một nghĩa, phải xem lại từng lần
   const theo = (res, lay) => {
     if (!(res instanceof PDFDict)) return; let ten = new Set(); try { quetTen(lay(), ten); } catch (e) { ten = null; } const co = a => !ten || ten.has(a);
     for (const g of ['XObject', 'Pattern']) for (const [a, v] of tuDien(res.lookup(N(g)))) if (co(a)) them(v, res);
@@ -77,7 +88,7 @@ function gomMat(d, ds) {
   const hinhCua = (x, sau) => { if (laLuong(x)) them(x); else if (x instanceof PDFDict && sau < 4) tuDien(x).forEach(([, v]) => hinhCua(v, sau + 1)); };
   for (const i of ds) {
     const n = d.getPage(i).node, c = n.lookup(N('Contents')), L = c instanceof PDFArray ? c.asArray().map(r => ctx.lookup(r)) : c ? [c] : [];
-    theo(n.Resources(), () => L.map(giaiMa).join('\n')); for (const s of L) { let ve = true; try { ve = /[(<]|Do|BI/.test(giaiMa(s)); } catch (e) { /* không đọc được thì coi như có vẽ */ } if (ve) mat.add(s); }
+    theo(n.Resources(), () => L.map(giaiMa).join('\n')); for (const s of L) if (!khongVe(s)) mat.add(s);
     const g = n.lookup(N('Annots')); if (g instanceof PDFArray) g.asArray().forEach(r => { const a = ctx.lookup(r); if (a instanceof PDFDict) hinhCua(a.lookup(N('AP')), 0); });
   }
   return mat;
@@ -89,8 +100,8 @@ const DUOC = new Set(('Type Subtype Name Length Filter DecodeParms FFilter FDeco
   'LW LC LJ ML D RI OP op OPM Font FL SM SA BM CA ca AIS TK BaseFont FirstChar LastChar Widths FontDescriptor Encoding ToUnicode DescendantFonts BaseEncoding Differences CMapName CIDSystemInfo Registry Ordering Supplement WMode UseCMap DW W DW2 W2 CIDToGIDMap ' +
   'FontName FontStretch FontWeight Flags FontBBox ItalicAngle Ascent Descent Leading CapHeight XHeight StemV StemH AvgWidth MaxWidth MissingWidth FontFile FontFile2 FontFile3 CharSet Length1 Length2 Length3').split(' ').map(N));
 function locKhoa(ctx, o, xem) {
-  const x = ctx.lookup(o); if (!x || xem.loc.has(x)) return; if (x instanceof PDFArray) { xem.loc.add(x); x.asArray().forEach(v => locKhoa(ctx, v, xem)); return; }
-  const d = laLuong(x) ? x.dict : x; if (!(d instanceof PDFDict)) return; xem.loc.add(x); if (['Page', 'Pages', 'Catalog'].some(t => d.lookup(N('Type')) === N(t))) throw new Error('phucTap');
+  const x = ctx.lookup(o); if (!x) return; if (laLuong(x) && cuaMat(xem, x)) throw new Error('chung'); if (xem.loc.has(x)) return; if (x instanceof PDFArray) { xem.loc.add(x); x.asArray().forEach(v => locKhoa(ctx, v, xem)); return; }
+  const d = laLuong(x) ? x.dict : x; if (!(d instanceof PDFDict)) return; xem.loc.add(x); if (['Page', 'Pages', 'Catalog'].some(t => d.lookup(N('Type')) === N(t))) throw new Error('phucTap'); if (d.lookup(N('Subtype')) === N('Type3')) throw new Error('phucTap');
   for (const [k, v] of d.entries()) if (!DUOC.has(k)) d.delete(k); else if (k === N('Resources')) locTaiNguyen(ctx, ctx.lookup(v), xem); else locKhoa(ctx, v, xem);
 }
 function locTaiNguyen(ctx, r, xem) {
@@ -100,11 +111,13 @@ function locTaiNguyen(ctx, r, xem) {
 /** Ô biểu mẫu có giá trị mà chưa có hình: tự dựng hình. Chữ ngoài bảng La-tinh thì phông có sẵn không vẽ được: ghi vào sổ để báo, không để mất lặng lẽ */
 async function dungHinhO(d, xem) {
   const ctx = d.context, thieu = new Set(), lay = (a, k) => { for (let i = 0; a instanceof PDFDict && i < 20; i++, a = a.lookup(N('Parent'))) if (a.has(N(k))) return a.lookup(N(k)); };
-  const coHinh = a => { const p = a.lookup(N('AP')); return p instanceof PDFDict && !!p.lookup(N('N')); };
-  d.getPages().forEach((p, i) => { const g = p.node.lookup(N('Annots')); if (g instanceof PDFArray) g.asArray().forEach(r => { const a = ctx.lookup(r); if (!(a instanceof PDFDict) || a.lookup(N('Subtype')) !== N('Widget') || coHinh(a) || lay(a, 'FT') === N('Sig')) return; const co = a.lookup(N('F')), v = lay(a, 'V'); if (co instanceof PDFNumber && co.asNumber() & 34) return; if (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText() : v instanceof PDFArray ? v.size() : v && v !== N('Off')) thieu.add([a, i]); }); });
+  const coHinh = a => { const p = a.lookup(N('AP')); return p instanceof PDFDict && !!p.lookup(N('N')); }, bieu = d.catalog.lookup(N('AcroForm')), canLai = bieu instanceof PDFDict && String(bieu.lookup(N('NeedAppearances'))) === 'true', cu = new Map();
+  /* Tệp ghi NeedAppearances: hình đang có có thể là giá trị cũ. Chữ trong hình khác giá trị hiện tại thì phải dựng lại */
+  const hinhCu = a => { if (!canLai || !['/Tx', '/Ch'].includes(String(lay(a, 'FT')))) return false; const v = lay(a, 'V'), g = x => x.normalize('NFC').replace(/\s/g, ''), s = a.lookup(N('AP')).lookup(N('N')); if (v && !(v instanceof PDFString || v instanceof PDFHexString) || !laLuong(s)) return true; let t = ''; try { t = [...giaiMa(s).matchAll(/\(((?:\\[\s\S]|[^\\()])*)\)/g)].map(m => PDFString.of(m[1]).decodeText()).join(''); } catch (e) { return true; } return g(t) !== g(v ? v.decodeText() : ''); };
+  d.getPages().forEach((p, i) => { const g = p.node.lookup(N('Annots')); if (g instanceof PDFArray) g.asArray().forEach(r => { const a = ctx.lookup(r); if (!(a instanceof PDFDict) || a.lookup(N('Subtype')) !== N('Widget') || lay(a, 'FT') === N('Sig')) return; const co = a.lookup(N('F')), v = lay(a, 'V'); if (co instanceof PDFNumber && co.asNumber() & 34) return; if (coHinh(a)) { if (hinhCu(a)) { cu.set(a, a.get(N('AP'))); a.delete(N('AP')); thieu.add([a, i]); } return; } if (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText() : v instanceof PDFArray ? v.size() : v && v !== N('Off')) thieu.add([a, i]); }); });
   if (!thieu.size) return; let ds = []; const f = await d.embedFont(P.StandardFonts.Helvetica); try { ds = d.getForm().getFields(); } catch (e) { /* biểu mẫu hỏng: các ô còn thiếu sẽ được báo */ }
   for (const o of ds) { let ws = []; try { ws = o.acroField.getWidgets(); } catch (e) { continue; } if (ws.some(w => [...thieu].some(x => x[0] === w.dict))) try { if (o.updateAppearances) o.updateAppearances(f); else o.defaultUpdateAppearances(); } catch (e) { /* phông không có chữ này */ } }
-  await d.flush(); for (const [a, i] of thieu) if (!coHinh(a)) xem.oNhap.add(i); else xem.veLai = (xem.veLai || new Set()).add(i);
+  await d.flush(); for (const [a, i] of thieu) if (cu.has(a)) { if (!coHinh(a)) { a.set(N('AP'), cu.get(a)); xem.anhO.add(i); } } else if (!coHinh(a)) xem.oNhap.add(i); else xem.veLai = (xem.veLai || new Set()).add(i);
 }
 /** Ghi chú không kèm hình mà trình đọc tự vẽ (tô sáng, gạch chân, khung…): khi che thì để cả trang thành ảnh cho khỏi mất */
 const TU_VE = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'Ink', 'Line', 'Square', 'Circle', 'Polygon', 'PolyLine', 'FreeText', 'Stamp'].map(N);
@@ -123,7 +136,7 @@ const GIU = ['Type', 'Parent', 'MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'Ar
 function lamSach(d, i, chat, xem) {
   const ctx = d.context, n = d.getPage(i).node; for (const k of n.keys()) if (!GIU.includes(k.asString().slice(1))) n.delete(k);
   if (xem.oNhap.has(i)) throw new Error('oNhap'); let res = null; const goc = n.Resources();
-  if (chat) { const c = n.lookup(N('Contents')), L = c instanceof PDFArray ? c.asArray().map(r => ctx.lookup(r)) : [c]; if (L.some(s => xem.mat.has(s))) throw new Error('chung'); }
+  if (chat) { const c = n.lookup(N('Contents')), L = c instanceof PDFArray ? c.asArray().map(r => ctx.lookup(r)) : [c]; if (L.some(s => cuaMat(xem, s))) throw new Error('chung'); if (xem.anhO.has(i)) throw new Error('phucTap'); }
   try { n.normalize(); const c = n.Contents(); res = tia(ctx, goc, c ? c.asArray().map(r => giaiMa(ctx.lookup(r))).join('\n') : '', xem); } catch (e) { if (chat) throw e; res = goc ? goc.clone(ctx) : ctx.obj({}); if (res.has(N('XObject'))) res.set(N('XObject'), res.lookup(N('XObject')).clone(ctx)); }
   n.set(N('Resources'), res); const g = n.lookup(N('Annots')), con = []; let ve = '';
   if (g instanceof PDFArray) g.asArray().forEach((r, k) => {
@@ -170,7 +183,7 @@ async function bam2B(mk, muoi, u) {
   return K.subarray(0, 32);
 }
 async function khoaTep(d, mk) {
-  const m = new TextEncoder().encode(mk.normalize('NFKC')).subarray(0, 127), chu = ngau(32), khoa = ngau(32), O = new Uint8Array(0), iv0 = new Uint8Array(16), hex = u => PDFHexString.of([...u].map(b => b.toString(16).padStart(2, '0')).join('')), ctx = d.context;
+  const m = new TextEncoder().encode(mk.normalize('NFKC')); if (m.length > 127) throw new Error('matKhauDai'); const chu = ngau(32), khoa = ngau(32), O = new Uint8Array(0), iv0 = new Uint8Array(16), hex = u => PDFHexString.of([...u].map(b => b.toString(16).padStart(2, '0')).join('')), ctx = d.context;
   const a = ngau(16), U = noi(await bam2B(m, a.subarray(0, 8), O), a), UE = await aesTron(await bam2B(m, a.subarray(8), O), iv0, khoa), b = ngau(16), Ow = noi(await bam2B(chu, b.subarray(0, 8), U), b), OE = await aesTron(await bam2B(chu, b.subarray(8), U), iv0, khoa);   // chu: mật khẩu chủ ngẫu nhiên, không ai giữ
   const Perms = await aesTron(khoa, iv0, noi(new Uint8Array([252, 255, 255, 255, 255, 255, 255, 255, 84, 97, 100, 98]), ngau(4))), K = await khoaAes(khoa), ma = async u => { const iv = ngau(16); return noi(iv, await aes(K, iv, u)); };
   const di = async o => {

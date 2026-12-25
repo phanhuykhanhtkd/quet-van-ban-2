@@ -264,6 +264,7 @@ export const CHU = {
     dat: 'Mật khẩu mở tệp',
     lai: 'Gõ lại mật khẩu',
     ngan: 'Mật khẩu cần từ 6 ký tự.',
+    dai: 'Mật khẩu dài quá. Hãy rút ngắn lại.',
     kyTuLa: 'Mật khẩu có ký tự lạ. Hãy chỉ dùng chữ, số và dấu thường gặp.',
     khac: 'Hai lần gõ chưa giống nhau.',
     nhac: 'Khóa bằng AES-256. Quên mật khẩu thì không mở lại được, máy không lưu mật khẩu.',

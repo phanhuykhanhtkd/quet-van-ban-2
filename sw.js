@@ -2,7 +2,7 @@
  * Trang này không có lệnh gửi dữ liệu nào. PHIEN_BAN và DS do v2/kiem-thu/dung.js ghi, đừng sửa tay.
  * Tiền tố qv2- khác qvb- của bản 1, vì hai trang chung tên miền và bản 1 xóa mọi bộ nhớ đệm qvb- lạ. */
 'use strict';
-const PHIEN_BAN = 'qv2-23ce39cd03';
+const PHIEN_BAN = 'qv2-6274eefb68';
 const DS = ['index.html', 'nhan.html', 'kieu.css', 'manifest.webmanifest', 'js/anh.js', 'js/ban-1.js', 'js/bo-cuc.js', 'js/chon-ho-so.js', 'js/chu-ky.js', 'js/chu.js', 'js/co.js', 'js/do.js', 'js/doc-goi.js', 'js/doc-pdf.js', 'js/docx.js', 'js/doi-tep.js', 'js/du-lieu.js', 'js/gui-tep.js', 'js/hinh.js', 'js/hoi-mo.js', 'js/keo.js', 'js/kho-chu.js', 'js/kho.js', 'js/khung.js', 'js/khuon.js', 'js/lop-chu.js', 'js/mat-khau.js', 'js/may.js', 'js/nhan-chu.js', 'js/nhan-may.js', 'js/noi-may.js', 'js/pdf.js', 'js/quet-qr.js', 'js/sao-luu.js', 'js/tho-doi.js', 'js/tho-pdf.js', 'js/tho-qr.js', 'js/tho.js', 'js/tu-chup.js', 'js/tu-pdf.js', 'js/xem-pdf.js', 'js/xlsx-pptx.js', 'js/xuat.js', 'js/man/chinh-sua.js', 'js/man/chup.js', 'js/man/chuyen-doi.js', 'js/man/cong-cu.js', 'js/man/doc-qr.js', 'js/man/gui-may-tinh.js', 'js/man/nhan-dang.js', 'js/man/sap-xep.js', 'js/man/sua-pdf.js', 'js/man/tai-lieu.js', 'js/man/trang-chu.js', 'js/man/xuat-tep.js', 'phong/bvp-400.woff2', 'phong/bvp-500.woff2', 'phong/bvp-600.woff2', 'phong/bvp-700.woff2', 'anh/bieu-tuong-180.png', 'anh/bieu-tuong-512.png'];
 /* Thư viện nặng (đọc, sửa PDF, nhận dạng chữ, chuyển đổi, mã QR): không tải sẵn; dùng lần đầu mới tải rồi giữ lại để lần sau chạy cả khi mất mạng.
  * Nằm ở bộ nhớ đệm riêng KHO_TV, tên đổi theo nội dung thư viện, nên cập nhật trang không phải tải lại thư viện. */
