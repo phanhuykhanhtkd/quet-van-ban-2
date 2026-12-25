@@ -10,7 +10,7 @@ const giam = () => matchMedia('(prefers-reduced-motion:reduce)').matches, nghi =
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
 let denBat = false;                                                  // Safari đọc lại trạng thái đèn sai nên tự nhớ
 
-export function ve(o, [k, viec, ma]) {
+export function ve(o, [k, viec, ma, net]) {
   let kieu = KIEU[k] ? +k : 0, song = true, luong = null, hen = 0, ban = false, moi = true, m0 = null, dich = null, nay = null, dangQuet = false, daNhacNet = false;
   const thay = viec === 'thay' && S.hs ? S.hs.trang.findIndex(t => t.id === ma) : -1, bo = boNgam(); if (viec === 'moi') chon(null); if (thay >= 0) kieu = 1;
   const so = () => S.hs ? S.hs.trang.length : 0;
@@ -144,7 +144,7 @@ export function ve(o, [k, viec, ma]) {
   });
   const an = () => { if (document.hidden) tat(); else if (song && !luong && xin.hidden) bat(); }; document.addEventListener('visibilitychange', an);
   veKieu(); veSo(); veVong(0); const thoi = theoDoi(veSo); let da = false; try { da = !!localStorage.getItem('qv2-may-anh'); } catch (e) { /* duyệt riêng tư */ }
-  setTimeout(() => { if (!song) return; if (S.chep.netCao) hienXin(T.ungDung + '.', false); else if (da) bat(); else hienXin(T.xinPhep, true); }, 60);      // để màn hình hiện xong đã
+  setTimeout(() => { if (!song) return; if (S.chep.netCao || net) hienXin(T.ungDung + '.', false); else if (da) bat(); else hienXin(T.xinPhep, true); }, 60);      // để màn hình hiện xong đã
   if (kieu === 2) bao(T.nhacThe);
   return () => { song = false; tat(); thoi(); document.removeEventListener('visibilitychange', an); };
 }

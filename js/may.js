@@ -1,18 +1,23 @@
-/* Gọi việc sang Web Worker. Hai luồng: 'mat' lo khung ngắm, 'tay' lo ảnh cỡ lớn, để khung viền không đứng khi đang xử lý trang. */
+/* Gọi việc sang Web Worker. Luồng 'mat' lo khung ngắm, 'tay' lo ảnh cỡ lớn, để khung viền không đứng khi đang xử lý trang.
+ * Luồng 'xuat' (xuất trang) và 'pdf' (sửa PDF) chỉ dựng khi cần, bấm Dừng là tắt hẳn. */
 const LUONG = {}; let so = 0;
-const VE = v => v === 'ngam' || v === 'phangNhanh' ? 'mat' : 'tay';
+const VE = v => v === 'ngam' || v === 'phangNhanh' ? 'mat' : v === 'xuat' || v === 'giay' ? 'xuat' : 'tay';
 function luong(ten) {
   if (LUONG[ten]) return LUONG[ten];
-  const w = new Worker(new URL('./tho.js', import.meta.url)), cho = new Map(), L = LUONG[ten] = { w, cho };
+  const w = new Worker(new URL(ten === 'pdf' ? './tho-pdf.js' : './tho.js', import.meta.url)), cho = new Map(), L = LUONG[ten] = { w, cho };
   w.onmessage = async e => {
-    const m = e.data;
+    const m = e.data; if (m.tien !== undefined) { const c = cho.get(m.id); if (c && c.tien) c.tien(m.tien); return; }
     if (m.nho) { try { const kq = await NHO[m.viec](m.dl); w.postMessage({ traNho: m.nho, kq }, kq.px ? [kq.px.buffer] : []); } catch (x) { w.postMessage({ traNho: m.nho, loi: String(x.message || x) }); } return; }
     const c = cho.get(m.id); if (!c) return; cho.delete(m.id); if (m.loi) c.loi(new Error(m.loi)); else c.ok(m.kq);
   };
   w.onerror = e => { e.preventDefault(); w.terminate(); delete LUONG[ten]; cho.forEach(c => c.loi(new Error('luong'))); };   // luồng hỏng thì lần sau dựng lại
   return L;
 }
-export const goi = (viec, dl, chuyen) => new Promise((ok, loi) => { const L = luong(VE(viec)), id = ++so; L.cho.set(id, { ok, loi }); L.w.postMessage({ id, viec, dl }, chuyen || []); });
+export const goi = (viec, dl, chuyen, { ten = VE(viec), tien } = {}) => new Promise((ok, loi) => { const L = luong(ten), id = ++so; L.cho.set(id, { ok, loi, tien }); L.w.postMessage({ id, viec, dl }, chuyen || []); });
+/** Sửa PDF ở luồng riêng; tien(phần đã xong 0..1) */
+export const goiPdf = (viec, dl, tien) => goi(viec, dl, [], { ten: 'pdf', tien });
+/** Tắt hẳn một luồng đang chạy: việc dở dừng ngay, bộ nhớ trả lại máy */
+export const tat = ten => { const L = LUONG[ten]; if (!L) return; L.w.terminate(); delete LUONG[ten]; L.cho.forEach(c => c.loi(new Error('dung'))); };
 /** Dựng sẵn hai luồng để lần bấm Quét đầu tiên không phải chờ */
 export const sanSang = () => { luong('mat'); luong('tay'); };
 export const tatNgam = () => { const L = LUONG.mat; if (L && !L.cho.size) { L.w.terminate(); delete LUONG.mat; } };

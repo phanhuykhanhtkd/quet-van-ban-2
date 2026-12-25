@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 /* thanh: mục sáng trên thanh dưới (không có thì ẩn thanh trên điện thoại); rong: trên máy tính dùng cả phần bên phải; cha: màn hình quay về; mau: còn là dữ liệu mẫu */
 const MAN = {
   'trang-chu': { thanh: 'trang-chu' }, 'tai-lieu': { thanh: 'tai-lieu' }, 'cong-cu': { thanh: 'cong-cu' },
-  'chup': { rong: true, toi: true, cha: 'trang-chu' }, 'chinh-sua': { rong: true, cha: 'sap-xep' }, 'sap-xep': { cha: 'trang-chu' }, 'xuat-tep': { cha: 'sap-xep' },
+  'chup': { rong: true, toi: true, cha: 'trang-chu' }, 'chinh-sua': { rong: true, cha: 'sap-xep' }, 'sap-xep': { cha: 'trang-chu' }, 'xuat-tep': { cha: 'sap-xep' }, 'sua-pdf': { rong: true, cha: 'cong-cu' },
   'chuyen-doi': { cha: 'cong-cu', mau: true }, 'nhan-dang': { cha: 'cong-cu', mau: true }, 'gui-may-tinh': { cha: 'trang-chu', mau: true }
 };
 const daTai = { 'trang-chu': Promise.resolve(trangChu) };
@@ -99,7 +99,7 @@ let sau = 0; const coTep = e => e.dataTransfer && [...e.dataTransfer.types].incl
 addEventListener('dragenter', e => { if (coTep(e)) { sau++; document.body.dataset.tha = CHU.chung.thaTep; } });
 addEventListener('dragleave', e => { if (coTep(e) && --sau <= 0) { sau = 0; delete document.body.dataset.tha; } });
 addEventListener('dragover', e => { if (coTep(e)) e.preventDefault(); });
-addEventListener('drop', e => { if (!coTep(e)) return; e.preventDefault(); sau = 0; delete document.body.dataset.tha; themTep(e.dataTransfer.files, { moi: nay !== 'sap-xep' }); });
+addEventListener('drop', e => { if (!coTep(e)) return; e.preventDefault(); sau = 0; delete document.body.dataset.tha; const ds = e.dataTransfer.files; tai(nay).then(m => m.nhanTep ? m.nhanTep([...ds]) : themTep(ds, { moi: nay !== 'sap-xep' })); });
 
 /* ---------- khởi động ---------- */
 let mo; const sanDL = new Promise(ok => { mo = ok; });
@@ -112,8 +112,9 @@ async function sanMan() { const t = canLam.shift(); if (t) { await tai(t).catch(
 ranh(sanMan);
 function luuTrang() {
   if (!('serviceWorker' in navigator) || !isSecureContext) return;
+  const lanDau = !navigator.serviceWorker.controller;                  // lần mở đầu tiên thì bản vừa cài không phải là bản mới
   navigator.serviceWorker.register('sw.js').then(r => {
-    const moi = w => { if (w && navigator.serviceWorker.controller) bao(CHU.chung.banMoi, { chu: CHU.chung.capNhat, mai: true, lam: () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('doi'); } }); };
+    const moi = w => { if (w && !lanDau) bao(CHU.chung.banMoi, { chu: CHU.chung.capNhat, mai: true, lam: () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('doi'); } }); };
     if (r.waiting) moi(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') moi(w); }); });
   }).catch(() => {});
 }

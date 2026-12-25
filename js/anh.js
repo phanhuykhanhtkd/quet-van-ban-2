@@ -363,6 +363,41 @@
     return px;
   }
 
+  /** Nắn phẳng và lọc trong một lượt, dùng khi xuất tệp: cùng kết quả với nanPhang + nenGiay + loc nhưng nhanh hơn nhiều.
+   * Tính đúng tọa độ mỗi 16 điểm rồi nội suy; đọc ba kênh màu cùng lúc. Không dùng cho trang có tẩy vết hoặc giữ ảnh gốc. */
+  function phangLoc(px, w, h, q, ow, oh, kieu, { trang = 70, dam = 50 } = {}) {
+    const V = new Uint32Array(px.buffer, px.byteOffset, w * h), m = maTran(q), mx = (w - 1.01) * 65536, my = (h - 1.01) * 65536, O = 16;
+    const td = (u, v) => { const z = 1 / (m[6] * u + m[7] * v + 1), X = ((m[0] * u + m[1] * v + m[2]) * z * w - 0.5) * 65536, Y = ((m[3] * u + m[4] * v + m[5]) * z * h - 0.5) * 65536; return [X < 0 ? 0 : X > mx ? mx : X, Y < 0 ? 0 : Y > my ? my : Y]; };
+    const nw0 = ow >> 1, nh0 = oh >> 1, nho = new Uint32Array(nw0 * nh0);                            // nền giấy tính trên bản nửa cỡ
+    for (let y = 0, o = 0; y < nh0; y++) for (let x = 0; x < nw0; x += O) {
+      const e = Math.min(nw0, x + O), a = td((x + 0.5) / nw0, (y + 0.5) / nh0), b = td((e + 0.5) / nw0, (y + 0.5) / nh0), dx = (b[0] - a[0]) / (e - x) | 0, dy = (b[1] - a[1]) / (e - x) | 0; let X = a[0] | 0, Y = a[1] | 0;
+      for (let i = x; i < e; i++, X += dx, Y += dy) { const j = (Y >> 16) * w + (X >> 16), p = V[j], r = V[j + w + 1]; nho[o++] = 0xff000000 | ((p & 0xfefefe) >>> 1) + ((r & 0xfefefe) >>> 1); }
+    }
+    const M = nenGiay(new Uint8ClampedArray(nho.buffer), nw0, nh0), { nw, nh } = M, og = M.o * 2, ng = M.N.map(a => a.map(v => 256 / (v > 24 ? v : 24)));
+    const thap = 0.2 + (dam - 50) / 100 * 0.32, cao = 0.86 - (trang - 70) / 100 * 0.3, mu = 1.12 + (dam - 50) / 100 * 0.7, nguong = 182 + (dam - 50) * 0.7 - (trang - 70) * 0.5, T = new Uint8Array(1024);
+    for (let i = 0; i < 1024; i++) T[i] = kieu === 'den' ? (i < nguong ? 0 : 255) : Math.round(255 * Math.pow(kep((i / 256 - thap) / (cao - thap), 0, 1), mu));
+    const ra = new Uint32Array(ow * oh), mau = kieu === 'mau', imul = Math.imul, hang = ng.map(() => new Float32Array(nw)); let o = 0;
+    const cot = (a, x) => { const f = kep((x + 0.5) / og - 0.5, 0, nw - 1), c = nw < 2 ? 0 : Math.min(nw - 2, f | 0); return nw < 2 ? a[0] : a[c] + (a[c + 1] - a[c]) * (f - c); };
+    for (let y = 0; y < oh; y++) {
+      const gy = kep((y + 0.5) / og - 0.5, 0, nh - 1), r0 = nh > 1 ? Math.min(nh - 2, gy | 0) : 0, fy = gy - r0, A = r0 * nw, B = nh > 1 ? A + nw : A, v = (y + 0.5) / oh;
+      for (let e = 0; e < 3; e++) { const s = ng[e], d = hang[e]; for (let x = 0; x < nw; x++) d[x] = s[A + x] + (s[B + x] - s[A + x]) * fy; }
+      let a = td(0.5 / ow, v), n0 = cot(hang[0], 0), n1 = cot(hang[1], 0), n2 = cot(hang[2], 0);
+      for (let x0 = 0; x0 < ow; x0 += O) {
+        const x1 = Math.min(ow, x0 + O), k = 1 / (x1 - x0), b = td((x1 + 0.5) / ow, v), dx = (b[0] - a[0]) * k | 0, dy = (b[1] - a[1]) * k | 0, e0 = cot(hang[0], x1), e1 = cot(hang[1], x1), e2 = cot(hang[2], x1), d0 = (e0 - n0) * k, d1 = (e1 - n1) * k, d2 = (e2 - n2) * k; let X = a[0] | 0, Y = a[1] | 0;
+        for (let x = x0; x < x1; x++, X += dx, Y += dy, n0 += d0, n1 += d1, n2 += d2) {
+          const i = (Y >> 16) * w + (X >> 16), fx = X >> 12 & 15, fy1 = Y >> 12 & 15, w11 = fx * fy1, w10 = (fx << 4) - w11, w01 = (fy1 << 4) - w11, w00 = 256 - (fx << 4) - w01, p0 = V[i], p1 = V[i + 1], p2 = V[i + w], p3 = V[i + w + 1];
+          const rb = imul(p0 & 0xff00ff, w00) + imul(p1 & 0xff00ff, w10) + imul(p2 & 0xff00ff, w01) + imul(p3 & 0xff00ff, w11) >>> 8, gx = (p0 >>> 8 & 255) * w00 + (p1 >>> 8 & 255) * w10 + (p2 >>> 8 & 255) * w01 + (p3 >>> 8 & 255) * w11 >> 8;
+          let r = (rb & 255) * n0 | 0, g = gx * n1 | 0, l = (rb >>> 16) * n2 | 0; if (r > 1023) r = 1023; if (g > 1023) g = 1023; if (l > 1023) l = 1023;
+          const t = T[r * 77 + g * 150 + l * 29 >> 8]; let c = 0; if (mau) c = (r > g ? (r > l ? r : l) : (g > l ? g : l)) - (r < g ? (r < l ? r : l) : (g < l ? g : l));
+          if (c <= 22) ra[o++] = 0xff000000 | t << 16 | t << 8 | t;
+          else { const e = c >= 42 ? 256 : (c - 22) * 12.8 | 0; ra[o++] = 0xff000000 | (t + ((T[l] - t) * e >> 8)) << 16 | (t + ((T[g] - t) * e >> 8)) << 8 | (t + ((T[r] - t) * e >> 8)); }
+        }
+        a = b; n0 = e0; n1 = e1; n2 = e2;
+      }
+    }
+    return new Uint8ClampedArray(ra.buffer);
+  }
+
   /* ---------- tọa độ trang ↔ ảnh gốc ---------- */
   /** Ma trận đưa (u, v) trên trang đã nắn (0..1) về tọa độ ảnh gốc (0..1) */
   function maTran(q) {
@@ -520,7 +555,7 @@
     return Object.assign(m, anhSang(px, w, h, m.goc), { van: m.tin ? vanTay(px, w, h, m.goc) : null });
   }
 
-  const API = { doMep, xoayGoc, coGiay, nanPhang, nenGiay, chuan, daCat, loc, matNa, tay, mucMau, maTran, nghich, chieu, nghieng, xoayNhe, doNet, anhSang, vanTay, giongNhau, ngam, chamDiem, motBit, xamNho, TOAN_KHUNG, TIN };
+  const API = { doMep, xoayGoc, coGiay, nanPhang, phangLoc, nenGiay, chuan, daCat, loc, matNa, tay, mucMau, maTran, nghich, chieu, nghieng, xoayNhe, doNet, anhSang, vanTay, giongNhau, ngam, chamDiem, motBit, xamNho, TOAN_KHUNG, TIN };
   goc.QVAnh = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -37,6 +37,13 @@ function boTri(t) {
   if (Math.abs(k * 1.4142 - 1) < 0.13) return { mm: [297, 210], o: [[0, 0, 297, 210]] };
   return { mm: [210, 210 * k], o: [[0, 0, 210, 210 * k]] };          // giấy khác khổ: giữ đúng tỉ lệ
 }
+/** Chỗ đặt trên giấy khi xuất, và độ nét THẬT (điểm ảnh/inch) tính từ ảnh gốc, không tính ảnh phóng to.
+ * Công văn luôn nằm trên A4: giấy khác khổ thì thu vừa trang, giữ tỉ lệ, chừa trắng. Hóa đơn giữ khổ riêng. */
+function giay(t) {
+  const b = boTri(t), [w, h] = b.mm, doi = t.kieu === 'a4' && w === 210 && h !== 297, k = doi ? Math.min(1, 297 / h) : 1, dat = doi ? [(210 - w * k) / 2, (297 - h * k) / 2, w * k, h * k] : [0, 0, w, h];
+  const dpi = Math.min(...t.phan.map((p, i) => { const c = A.coGiay(A.xoayGoc(p.goc, p.xoay || 0), p.w, p.h); return Math.min(c.rong / (b.o[i][2] * k), c.cao / (b.o[i][3] * k)) * 25.4; }));
+  return { trang: doi ? A4 : b.mm, dat, dpi: Math.floor(dpi + 0.5) };
+}
 /** Nắn phẳng, tẩy vết cả trang ở cỡ cho trước (cạnh dài canh). san: ảnh đã mở sẵn của phần 0 */
 async function dungPhang(t, canh, san) {
   const b = boTri(t), k = canh / Math.max(...b.mm), W = Math.round(b.mm[0] * k), H = Math.round(b.mm[1] * k), phan = [];
@@ -92,6 +99,31 @@ const VIEC = {
     if (d.xem) { const T = await dungPhang(t, 1100, [s]); ra.xem = await maHoa(apLoc(T, t), T.W, T.H, 0.82); }
     return ra;
   },
+  giay: d => ({ ds: d.ds.map(giay) }),
+  /** Một trang ở cỡ xuất. Ảnh gốc kém nét hơn mức cần thì giữ đúng độ nét thật, không phóng to */
+  async xuat(d) {
+    const t = d.trang, g = giay(t), dpi = Math.min(d.dpi, g.dpi), canh = Math.max(8, Math.ceil(Math.max(g.dat[2], g.dat[3]) / 25.4 * dpi - 0.01)), p = t.phan[0]; let px, w, h;
+    if (t.phan.length === 1 && t.kieu !== 'the' && t.loc !== 'goc' && !(p.tay && p.tay.length)) {                // đường nhanh: nắn và lọc một lượt
+      const k = canh / Math.max(g.dat[2], g.dat[3]), q = A.xoayGoc(p.goc, p.xoay || 0), co = A.coGiay(q, p.w, p.h); w = Math.round(g.dat[2] * k); h = Math.round(g.dat[3] * k);
+      const s = await moAnh(p.buf, Math.max(400, Math.round(Math.max(p.w, p.h) * Math.min(1, 1.5 * Math.max(w / co.rong, h / co.cao))))); px = A.phangLoc(s.px, s.w, s.h, q, w, h, t.loc, { trang: t.trang, dam: t.dam });
+    } else { const T = await dungPhang(t, canh); px = apLoc(T, t); w = T.W; h = T.H; }
+    return { sau: maHoa(px, w, h, d.q).then(jpeg => Object.assign(g, { dung: dpi, jpeg, w, h })) };              // mã hóa JPEG gối đầu với trang sau
+  },
+  /** Ảnh chọn từ máy để ghép vào PDF: mã hóa lại nên không còn vị trí, thông tin máy */
+  async anhPdf(d) { const s = await moAnh(d.buf, 8, 2480); return { jpeg: s.jpeg, w: s.W, h: s.H }; },
+  /** Hình chữ ký tay trên giấy trắng thành nét mực trong suốt. Mực đỏ bị bỏ hẳn: công cụ này không tách con dấu */
+  async chuKy(d) {
+    const s = await moAnh(d.buf, 1200), { px, w, h } = s, a = A.loc(px.slice(), w, h, 'mau', { trang: 80, dam: 50, nen: A.nenGiay(px, w, h) }); let muc = 0, dau = 0, xanh = 0, x0 = w, y0 = h, x1 = -1, y1 = -1; const al = new Uint8Array(w * h);
+    for (let i = 0, k = 0; i < al.length; i++, k += 4) {
+      const r = a[k], g = a[k + 1], b = a[k + 2], v = Math.max(0, Math.min(255, (205 - (r * 3 + g * 6 + b) / 10) * 2.2)); if (v < 60) continue;
+      if (r - Math.max(g, b) > 45) { dau++; continue; } al[i] = v; muc++; if (b - r > 25) xanh++;
+      const x = i % w, y = i / w | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (dau > 150 && dau > muc * 0.04) return { sai: 'dau' }; if (muc < 250 || muc > w * h * 0.35) return { sai: 'trong' };
+    const W = x1 - x0 + 1, H = y1 - y0 + 1, ra = new Uint8ClampedArray(W * H * 4), m = xanh > muc * 0.3 ? [24, 52, 150] : [26, 26, 30];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; ra[o] = m[0]; ra[o + 1] = m[1]; ra[o + 2] = m[2]; ra[o + 3] = al[(y + y0) * w + x + x0]; }
+    return { buf: ra.buffer, w: W, h: H };
+  },
   async thu(d) { return { thu: await anhThu(d.trang) }; },
   /** Mở một trang để chỉnh: giữ bản đã nắn trong bộ nhớ, kéo thanh trượt chỉ áp lại bộ lọc */
   async mo(d) { MO = null; const T = await dungPhang(d.trang, d.canh); MO = { id: d.id, T, trang: d.trang }; return { w: T.W, h: T.H }; },
@@ -128,7 +160,7 @@ const VIEC = {
 let hang = Promise.resolve();                                         // làm lần lượt: hai lần mở trang chồng nhau sẽ để lại bản cũ
 const lam = async m => {
   try {
-    const t0 = performance.now(), kq = await VIEC[m.viec](m.dl); kq.ms = Math.round((performance.now() - t0) * 10) / 10;
+    const t0 = performance.now(), kq = await VIEC[m.viec](m.dl); if (kq.sau) { kq.sau.then(k => postMessage({ id: m.id, kq: k }, [k.jpeg]), e => postMessage({ id: m.id, loi: String(e && e.message || e) })); return; } kq.ms = Math.round((performance.now() - t0) * 10) / 10;
     postMessage({ id: m.id, kq }, [kq.buf, kq.jpeg, kq.thu, kq.xem, ...(kq.anh || [])].filter(Boolean));
   } catch (err) { postMessage({ id: m.id, loi: String(err && err.message || err) }); }
 };

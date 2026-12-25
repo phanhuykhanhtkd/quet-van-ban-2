@@ -1,6 +1,7 @@
 import { CHU, dien } from '../chu.js';
 import { hinh } from '../hinh.js';
 import { S, conDo, chon, theoDoi, ganThu, suaHoSo, xoaHoSo, luc } from '../du-lieu.js';
+import { CO } from '../co.js';
 import { sach, hoi, bao } from '../khung.js';
 const T = CHU.taiLieu, LOAI = [T.tatCa, T.congVan, T.bienBan, T.hoaDon];
 const khongDau = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -8,7 +9,7 @@ const thuoc = (h, i) => !i || khongDau(h.ten).includes(khongDau(LOAI[i])) || i =
 export function ve(o) {
   let loai = 0;
   o.innerHTML = '<div class="cuon"><h1 tabindex="-1">' + T.tieuDe + '</h1><label class="o-tim">' + hinh('tim', 20, 2) + '<input type="search" aria-label="' + T.tim + '" placeholder="' + T.goiY + '" autocomplete="off" enterkeyhint="search"></label>' +
-    '<div class="loc" role="group" aria-label="' + T.loc + '">' + LOAI.map((l, i) => '<button data-l="' + i + '">' + l + '</button>').join('') + '</div><div class="nhac cot"><p><b></b> ' + T.chuaSaoLuu + '</p><button data-chua>' + T.saoLuuNgay + '</button></div><div class="ds"></div></div>';
+    '<div class="loc" role="group" aria-label="' + T.loc + '">' + LOAI.map((l, i) => '<button data-l="' + i + '">' + l + '</button>').join('') + '</div><div class="nhac cot"><p><b></b> ' + T.chuaSaoLuu + '</p>' + (CO.saoLuu ? '<button data-chua>' + T.saoLuuNgay + '</button>' : '') + '</div><div class="ds"></div></div>';
   const tim = o.querySelector('input'), ds = o.querySelector('.ds'), nhac = o.querySelector('.nhac');
   function ve1() {
     const g = khongDau(tim.value.trim()), tat = conDo(), k = tat.filter(h => thuoc(h, loai) && khongDau(h.ten).includes(g));

@@ -1,18 +1,23 @@
 /* Bảng đo để thử trên máy thật, chỉ tải khi địa chỉ có ?do=1. Số nằm trong bộ nhớ của trang, không lưu, không gửi đi đâu.
- * Màn chụp ghi sẵn số vào thuộc tính data-may, data-nhip, data-xu-ly; tệp này chỉ đọc lại. */
+ * Màn chụp ghi sẵn số vào thuộc tính data-may, data-nhip, data-xu-ly, màn xuất tệp ghi data-xuat; tệp này chỉ đọc lại. */
 import { CHU, dien } from './chu.js';
+import { S } from './du-lieu.js';
+import { lapXuat, dongGoi } from './xuat.js';
+import { nang } from './gui-tep.js';
 const T = CHU.bangDo, so = (v, l = 2) => v.toFixed(l).replace('.', ',');
 export function bangDo(mo) {
   const o = document.createElement('aside'); o.id = 'bang-do'; o.setAttribute('aria-label', T.tieuDe);
-  o.innerHTML = '<h2>' + T.tieuDe + '</h2><dl>' + [['mo', T.mo], ['may', T.may], ['mep', T.doMep], ['sach', T.sach], ['khung', T.khung]].map(d => '<dt>' + d[1] + '</dt><dd data-d="' + d[0] + '">' + T.chua + '</dd>').join('') + '</dl><p>' + T.ghiChu + '</p><div><button data-v="lai">' + T.doLai + '</button><button data-v="gon">' + T.thuGon + '</button></div>';
+  o.innerHTML = '<h2>' + T.tieuDe + '</h2><dl>' + [['mo', T.mo], ['may', T.may], ['mep', T.doMep], ['sach', T.sach], ['khung', T.khung], ['xuat', T.xuat], ['dau', T.xuatDau], ['net', T.net]].map(d => '<dt>' + d[1] + '</dt><dd data-d="' + d[0] + '">' + T.chua + '</dd>').join('') + '</dl><p>' + T.ghiChu + '</p><div><button data-v="lai">' + T.doLai + '</button><button data-v="xuat">' + T.doXuat + '</button><button data-v="gon">' + T.thuGon + '</button></div>';
   document.body.append(o); const d = k => o.querySelector('[data-d=' + k + ']'), ghi = (k, chu) => { if (d(k).textContent !== chu) d(k).textContent = chu; };
   let moc = [], lau = 0, khung = 0;
 
   new MutationObserver(ds => ds.forEach(m => {
     const e = m.target.dataset; if (m.attributeName === 'data-nhip') moc.push(performance.now());
     if (m.attributeName === 'data-may') { const [r, c] = e.may.split('@')[0].split('x'); ghi('may', dien(T.maySo, { rong: r, cao: c })); }
+    if (m.attributeName === 'data-xuat') { const [n, ms, san, luong] = e.xuat.split('|'); ghi('xuat', dien(T.xuatSo, { n, giay: so(ms / 1000, 1), san, luong })); }
+    if (m.attributeName === 'data-net' && e.net) ghi('net', e.net.split(',').map((net, i) => dien(T.netSo, { n: i + 1, net })).join(', '));
     if (m.attributeName === 'data-xu-ly') { const v = +e.xuLy / 1000; lau = Math.max(lau, v); ghi('sach', dien(T.sachSo, { n: so(v), lau: so(lau) })); }
-  })).observe(document.getElementById('cho'), { subtree: true, attributes: true, attributeFilter: ['data-may', 'data-nhip', 'data-xu-ly'] });
+  })).observe(document.getElementById('cho'), { subtree: true, attributes: true, attributeFilter: ['data-may', 'data-nhip', 'data-xu-ly', 'data-xuat', 'data-net'] });
   // số giữ lại khi rời màn chụp, để chụp màn hình ở đâu cũng đủ
   setInterval(() => {
     const hinh = performance.getEntriesByName('first-contentful-paint')[0]; ghi('mo', dien(T.moSo, { n: so(mo / 1000), hinh: hinh ? so(hinh.startTime / 1000) : T.chua }));
@@ -23,5 +28,11 @@ export function bangDo(mo) {
    * Bỏ qua lúc trang bị ẩn hoặc vừa hiện lại; bảng hỏi quyền, bảng chọn ảnh của máy có thể bị tính vào, khi đó bấm Đo lại. */
   let truoc = 0; const nhip = t => { if (truoc && !document.hidden && t - truoc > khung) { khung = t - truoc; const h = document.querySelector('#cho h1'); ghi('khung', dien(T.khungSo, { n: Math.round(khung), man: h ? h.textContent : '' })); } truoc = t; requestAnimationFrame(nhip); }; requestAnimationFrame(nhip);
   document.addEventListener('visibilitychange', () => { truoc = 0; });
-  o.addEventListener('click', e => { const v = e.target.dataset.v; if (v === 'lai') { khung = lau = 0; moc = []; truoc = 0; ['mep', 'sach', 'khung'].forEach(k => ghi(k, T.chua)); } else if (v === 'gon') e.target.textContent = o.classList.toggle('gon') ? T.moRa : T.thuGon; });
+  /* Xuất lại từ đầu, không dùng trang làm sẵn, theo mục đích đang chọn. Chỉ đo, không tạo tệp tải về */
+  let dangDo = false; async function xuatDau() {
+    const m = document.querySelector('.man-xuat-tep'), i = document.querySelector('[name=muc]:checked'); if (dangDo) return; if (!m || !i || !S.hs || +m.dataset.xong < S.hs.trang.length) return ghi('dau', T.chuaDo); dangDo = true; ghi('dau', T.dangDo);
+    const M = lapXuat(() => S.hs ? S.hs.trang : [], { nen: false, muc: i.value }), t0 = performance.now();
+    try { const ds = await M.du(() => {}), [f] = await dongGoi(ds, { ten: T.tieuDe }); ghi('dau', dien(T.xuatDauSo, { n: ds.length, giay: so((performance.now() - t0) / 1000, 1), nang: nang(f.size), luong: M.motLuong ? 1 : 2 })); } catch (e) { ghi('dau', CHU.loi.chung); } M.thoi(); dangDo = false;
+  }
+  o.addEventListener('click', e => { const v = e.target.dataset.v; if (v === 'lai') { khung = lau = 0; moc = []; truoc = 0; ['mep', 'sach', 'khung', 'xuat', 'dau'].forEach(k => ghi(k, T.chua)); } else if (v === 'xuat') xuatDau(); else if (v === 'gon') e.target.textContent = o.classList.toggle('gon') ? T.moRa : T.thuGon; });
 }
