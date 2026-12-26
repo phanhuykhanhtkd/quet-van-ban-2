@@ -1,7 +1,8 @@
 /* Máy đọc chữ tiếng Việt ngay trên máy này (Tesseract, tệp kèm trong thu-vien). Chỉ tải khi bấm lần đầu. Không tự sửa chữ nào, chỉ đánh dấu chỗ cần xem. */
 import { goi } from './may.js';
-import { trangDu } from './du-lieu.js';
+import { S, trangDu, suaHoSo } from './du-lieu.js';
 import { boCuc } from './bo-cuc.js';
+import { soCum, gonGoi, tachChu } from './cum-tu.js';
 import { docChu, ghiChu } from './kho-chu.js';
 const GOC = new URL('../thu-vien/tesseract/', import.meta.url).href, DPI = 300, NGUONG = 80, TAY = 45, LAI = 24;
 export const NANG_TAI = 3e6;                                         // đo: 2,95 MB khi tải qua mạng (nén)
@@ -61,14 +62,21 @@ async function docTho({ buf, w, h }, tien) {
 }
 /** Chỉ lấy các dòng chữ có vị trí theo điểm ảnh, chưa dựng đoạn (dùng cho tệp PDF quét) */
 export const docDong = (a, tien = () => {}) => coDung(docTho(a, tien));
+/** So từng đoạn với cụm từ hành chính; chữ máy kém chắc mà khớp đúng cụm thì thôi hỏi, chữ lệch dấu thì tô vàng kèm gợi ý */
+function xetCum(khoi) {
+  const doan = khoi.flatMap(k => k.tu ? [k.tu] : k.cot ? k.cot.flat().map(d => d.tu) : k.bang.flat());
+  for (const tu of doan) { soCum(tu); for (const t of tu) { if (t.k !== 1) continue; const s = tachChu(t.s).loi.toLowerCase(); if (t.dung === s && t.tin >= 50) { t.k = 0; continue; } if (t.goi) { t.goi = gonGoi(t.s, t.goi); if (!t.goi.length) delete t.goi; } } }
+}
 export async function docAnhChu(a, tien = () => {}) {
-  const { w, h, dau = 0 } = a, { dong, tay, tat } = await coDung(docTho(a, tien)), lam = v => +v.toFixed(4), khoi = boCuc(dong), gon = t => { const r = { s: t.s, b: [lam(t.x0 / w), lam(t.y0 / h), lam(t.x1 / w), lam(t.y1 / h)] }; if (t.k) r.k = t.k; if (t.goi) r.goi = t.goi; return r; }, ds = d => ({ can: d.can, tu: d.tu.map(gon) });
+  const { w, h, dau = 0 } = a, { dong, tay, tat } = await coDung(docTho(a, tien)), lam = v => +v.toFixed(4), khoi = boCuc(dong); xetCum(khoi); const gon = t => { const r = { s: t.s, b: [lam(t.x0 / w), lam(t.y0 / h), lam(t.x1 / w), lam(t.y1 / h)] }; if (t.k) r.k = t.k; if (t.goi && t.k) r.goi = t.goi; if (t.k && t.dung) r.dung = t.dung; return r; }, ds = d => ({ can: d.can, tu: d.tu.map(gon) });
   return { khoi: khoi.map(k => k.tu ? ds(k) : k.cot ? { tl: k.tl, cot: k.cot.map(c => c.map(ds)) } : { bang: k.bang.map(r => r.map(o => o.map(gon))) }), dau, tay, w, h, tin: tat.length ? tat.reduce((s, t) => s + t.tin, 0) / tat.length : 0 };
 }
+/** Hồ sơ còn mang tên máy tự đặt (loại và ngày) thì lấy trích yếu ở trang đầu làm tên; người dùng đã đổi tên thì thôi */
+async function datTen(t, c) { const h = S.hs; if (!h || !h.trang[0] || h.trang[0].id !== t.id || !h.tenTuDat || h.ten !== h.tenTuDat) return; const s = (await import('./the-thuc.js')).trichYeu([c.khoi]); if (s) await suaHoSo(x => { x.ten = x.tenTuDat = s; }, h, true); }
 /** Đọc một trang của hồ sơ rồi lưu lại */
 export async function docTrang(t, tien) {
   const l = dang, a = await goi('doc', { trang: await trangDu(t), dpi: DPI }); if (l !== dang) throw new Error('dung');
-  const c = Object.assign(await docAnhChu(a, tien), { khoa: khoaTrang(t) }); await ghiChu(t.id, c); return c;
+  const c = Object.assign(await docAnhChu(a, tien), { khoa: khoaTrang(t) }); await ghiChu(t.id, c); await datTen(t, c).catch(() => {}); return c;
 }
 /** Bảo đảm mọi trang đều có chữ. tien(số trang xong, phần trang đang đọc). Trả danh sách bản chữ theo thứ tự trang */
 export async function docHet(ds, tien) { const ra = []; for (const t of ds) { tien(ra.length, 0); ra.push(await chuTrang(t) || await docTrang(t, v => tien(ra.length, v))); } tien(ds.length, 0); return ra; }

@@ -34,7 +34,7 @@ export async function doi(tu, sang, tep, bao, con) {
     for (let i = 0; i < n; i++) { con(); moi(i); const t = await docTrangPdf(pdf, i, { doc: async a => { N = await may(); con(); return N.docDong(a, v => bao(dien(T.dangChu, { n: i + 1, tong: n }), (i + v) / n)); } }); quet += t.quet ? 1 : 0; cu = cu || t.cu; trang.push(t); }
   } finally { if (N) N.dongMay(); tat('doi'); }
   if (cu) canh.push(T.maCuPdf);
-  if (sang === 'word') { if (trang.every(t => !t.khoi.length)) throw new Error('khongChu'); const D = await import('./docx.js'); if (quet) canh.push(dien(T.coQuet, { n: quet })); return { tep: [f(D.taoDocx(noiTrang(trang), { ghiChu: quet ? CHU.xuatTep.wordGhiChu : '' }), 'docx', D.KIEU_WORD)], n, canh }; }
+  if (sang === 'word') { if (trang.every(t => !t.khoi.length)) throw new Error('khongChu'); const D = await import('./docx.js'); if (quet) canh.push(dien(T.coQuet, { n: quet })); return { tep: [f(D.taoDocx(noiTrang(trang)), 'docx', D.KIEU_WORD)], n, canh }; }
   for (let i = n - 1; i > 0; i--) { const t = trang[i - 1].bang; if (noiBang(t[t.length - 1], trang[i].bang[0])) trang[i].bang.shift(); }
   const bang = trang.flatMap((t, i) => t.bang.map((b, j) => ({ ten: dien(T.tenBang, { t: i + 1, b: j + 1 }), bang: b.bang.map(h => h.map(o => o.map(w => w.s).join(' '))), gop: b.gop, rong: b.rong }))); if (!bang.length) throw new Error('khongBang'); if (quet) canh.push(dien(T.coQuetBang, { n: quet }));
   return { tep: [f(X.taoXlsx(bang), 'xlsx', X.KIEU_EXCEL)], n, bang: bang.length, canh };

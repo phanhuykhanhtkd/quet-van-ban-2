@@ -2,6 +2,7 @@
 import { CHU, dien } from '../chu.js';
 import { S, dauMan, sach, bao } from '../khung.js';
 import { choGui, chiaSe, nang } from '../gui-tep.js';
+import { xemMot } from '../luong-tep.js';
 import * as N from '../noi-may.js';
 import { quetQR, veQR, tatQr } from '../quet-qr.js';
 const T = CHU.guiMay; export const DIA_CHI = new URL('../../nhan.html', import.meta.url).href;
@@ -13,7 +14,7 @@ export function ve(o) {
   const khac = () => '<div class="ghi-chu"><h3>' + T.loiKhac + '</h3><p>' + T.loiKhacMoTa + '</p>' + (ds.length ? '<button class="nut-chu" data-v="chia">' + T.chiaSe + '</button>' : '') + '</div>';
   function veDau() {
     don(); if (!ds.length) return buoc(0, 'chon', '<p>' + T.chuaCo + '</p><label class="nut chinh to">' + T.chonTep + '<input type="file" class="an" multiple data-tep accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.zip,image/jpeg,image/png"></label>' + (S.hs ? '<a class="nut phu to" href="#/xuat-tep">' + T.tuHoSo + '</a>' : '') + khac(), '');
-    buoc(0, 'dau', '<h2>' + dien(T.sanGui, { n: ds.length, nang: nang(tong()) }) + '</h2><p class="mo-nhat">' + ds.slice(0, 5).map(f => sach(f.name)).join('<br>') + (ds.length > 5 ? '<br>' + dien(T.vaThem, { n: ds.length - 5 }) : '') + '</p><ol class="viec-may"><li>' + T.moTrang + '<b class="dia-chi">' + DIA_CHI.replace(/^https?:\/\//, '') + '</b></li><li>' + T.moTrang2 + '</li><li>' + T.moTrang3 + '</li></ol>' + khac(), nut('quet', T.quet, 'chinh to'));
+    buoc(0, 'dau', '<h2>' + dien(T.sanGui, { n: ds.length, nang: nang(tong()) }) + '</h2><div class="the ke">' + ds.map((f, i) => '<button class="dong-tiep" data-xem-tep="' + i + '"><span class="gian"><strong>' + sach(f.name) + '</strong><small>' + nang(f.size) + '</small></span><b>' + CHU.xemTep.xem + '</b></button>').join('') + '</div><ol class="viec-may"><li>' + T.moTrang + '<b class="dia-chi">' + DIA_CHI.replace(/^https?:\/\//, '') + '</b></li><li>' + T.moTrang2 + '</li><li>' + T.moTrang3 + '</li></ol>' + khac(), nut('quet', T.quet, 'chinh to'));
   }
   function hong(e) {
     if (!song) return; const con = tep && tep.some(t => t.phan > 0 && !t.xong) || tep && tep.some(t => t.xong) && !tep.every(t => t.xong), k = tep ? Math.floor(tep.reduce((s, t) => s + t.dai * (t.xong ? 1 : t.phan || 0), 0) / tep.reduce((s, t) => s + t.dai, 0) * 100) : 0; if (e.message === 'huy' && pc) { const c = pc; pc = null; setTimeout(() => c.close(), 3000); } don();   // chờ một chút để máy tính nhận được tin dừng
@@ -46,7 +47,7 @@ export function ve(o) {
       if (!con()) return; o.dataset.buoc = 'xong'; h2.textContent = dien(T.daNhanDu, { n: tep.length }); than.querySelector('.giu-sang').remove(); chan.innerHTML = nut('khac', T.guiKhac, 'phu to'); const c = pc; pc = null; setTimeout(() => c && c.close(), 1500); if (sang) sang(); sang = null;
     } catch (e) { if (con()) hong(e); }
   }
-  o.addEventListener('click', e => { const v = e.target.closest('[data-v]'); if (!v) return; const k = v.dataset.v; if (k === 'quet') quet(); else if (k === 'thoi') veDau(); else if (k === 'dungGui') { if (huy) huy.abort(); } else if (k === 'khac') { ds = []; tep = null; veDau(); } else if (k === 'chia') chiaSe(ds); });
+  o.addEventListener('click', e => { const x = e.target.closest('[data-xem-tep]'); if (x) return xemMot(o, ds[x.dataset.xemTep], x); const v = e.target.closest('[data-v]'); if (!v) return; const k = v.dataset.v; if (k === 'quet') quet(); else if (k === 'thoi') veDau(); else if (k === 'dungGui') { if (huy) huy.abort(); } else if (k === 'khac') { ds = []; tep = null; veDau(); } else if (k === 'chia') chiaSe(ds); });
   const nhan = f => { const hop = f.filter(N.nhanDuoc); if (!hop.length) return bao(T.loi.loaiLa); if (hop.reduce((s, x) => s + x.size, 0) > N.TOI_DA || hop.length > N.SO_TEP) return bao(T.loi.lon); ds = hop; tep = null; veDau(); }; nhanMoi = f => { if (['chon', 'dau'].includes(o.dataset.buoc)) nhan(f); };
   o.addEventListener('change', e => { if (e.target.matches('[data-tep]')) { const f = [...e.target.files]; e.target.value = ''; if (f.length) nhan(f); } });
   veDau(); return () => { song = false; nhanMoi = null; don(); tatQr(); };

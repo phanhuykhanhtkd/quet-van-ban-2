@@ -36,8 +36,8 @@ export function bangDo(mo) {
   document.addEventListener('visibilitychange', () => { truoc = 0; });
   /* Xuất lại từ đầu, không dùng trang làm sẵn, theo mục đích đang chọn. Chỉ đo, không tạo tệp tải về */
   let dangDo = false; async function xuatDau() {
-    const m = document.querySelector('.man-xuat-tep'), i = document.querySelector('[name=muc]:checked'); if (dangDo) return; if (!m || !i || !S.hs || +m.dataset.xong < S.hs.trang.length) return ghi('dau', T.chuaDo); dangDo = true; ghi('dau', T.dangDo);
-    const M = lapXuat(() => S.hs ? S.hs.trang : [], { nen: false, muc: i.value }), t0 = performance.now();
+    const m = document.querySelector('.man-xuat-tep'), i = document.querySelector('.muc-dich [aria-pressed=true]'); if (dangDo) return; if (!m || !i || !S.hs || +m.dataset.xong < S.hs.trang.length) return ghi('dau', T.chuaDo); dangDo = true; ghi('dau', T.dangDo);
+    const M = lapXuat(() => S.hs ? S.hs.trang : [], { nen: false, muc: i.dataset.m }), t0 = performance.now();
     try { const ds = await M.du(() => {}), [f] = await dongGoi(ds, { ten: T.tieuDe }); ghi('dau', dien(T.xuatDauSo, { n: ds.length, giay: so((performance.now() - t0) / 1000, 1), nang: nang(f.size), luong: M.motLuong ? 1 : 2 })); } catch (e) { ghi('dau', CHU.loi.chung); } M.thoi(); dangDo = false;
   }
   o.addEventListener('click', e => { const v = e.target.dataset.v; if (v === 'lai') { khung = lau = 0; moc = []; truoc = 0; ['mep', 'sach', 'khung', 'xuat', 'dau'].forEach(k => ghi(k, T.chua)); } else if (v === 'xuat') xuatDau(); else if (v === 'gon') e.target.textContent = o.classList.toggle('gon') ? T.moRa : T.thuGon; });

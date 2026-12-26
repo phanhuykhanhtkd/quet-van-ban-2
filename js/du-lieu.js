@@ -27,7 +27,7 @@ const url = {};
 const boUrl = id => { if (url[id]) { const u = url[id]; delete url[id]; u.then(v => v && setTimeout(() => URL.revokeObjectURL(v), 3000)); } };
 export const urlThu = id => url[id] || (url[id] = K.docThu(id).then(b => { if (!b) { delete url[id]; return ''; } return URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); }).catch(() => { delete url[id]; return ''; }));
 /** Gắn ảnh cho mọi <img data-thu="mã trang"> trong o */
-export function ganThu(o) { o.querySelectorAll('img[data-thu]').forEach(async i => { const id = i.dataset.thu, u = await urlThu(id); if (u && i.dataset.thu === id && i.getAttribute('src') !== u) i.src = u; }); }
+export function ganThu(o) { o.querySelectorAll('img[data-thu]').forEach(async i => { const id = i.dataset.thu, u = await urlThu(id); if (!u) i.dataset.trong = '1'; else delete i.dataset.trong; if (u && i.dataset.thu === id && i.getAttribute('src') !== u) i.src = u; }); }
 
 /* ---------- đọc lên, sửa ---------- */
 export async function nap() {
@@ -43,7 +43,7 @@ export const suaHoSo = async (f, hs = S.hs, giuSua) => { const r = await sua(hs.
 export async function trangDu(t) { const phan = []; for (const p of t.phan) phan.push(Object.assign({}, p, { buf: await K.docAnh(p.anh) })); return Object.assign({}, t, { phan }); }
 
 const HAI = n => String(n).padStart(2, '0');
-function hoSoMoi(loai) { const d = new Date(); return { id: ma(), ten: dien(CHU.hoSo.tenMoi, { loai: CHU.hoSo[loai], ngay: HAI(d.getDate()) + '-' + HAI(d.getMonth() + 1) + '-' + d.getFullYear(), gio: d.getHours() + 'h' + HAI(d.getMinutes()) }), loai, tao: +d, trang: [] }; }
+function hoSoMoi(loai) { const d = new Date(), ten = dien(CHU.hoSo.tenMoi, { loai: CHU.hoSo[loai], ngay: HAI(d.getDate()) + '-' + HAI(d.getMonth() + 1) + '-' + d.getFullYear(), gio: d.getHours() + 'h' + HAI(d.getMinutes()) }); return { id: ma(), ten, tenTuDat: ten, loai, tao: +d, trang: [] }; }
 
 /* ---------- thêm trang: lưu ảnh gốc trước, xử lý sau ---------- */
 let hang = Promise.resolve(); export const cho = { n: 0 };           // mỗi lúc chỉ xử lý một ảnh
@@ -110,8 +110,9 @@ const donKhoChu = () => import('./kho-chu.js').then(m => m.donChu(new Set(S.ds.f
 export async function boNho() { try { const e = await navigator.storage.estimate(); return e.quota ? { dung: e.usage, tong: e.quota, gan: e.quota - e.usage < 15e7 || e.usage / e.quota > 0.9 } : null; } catch (e) { return null; } }
 /** Chuyển các trang sang hồ sơ mới: ghi hồ sơ mới trước, bỏ ở hồ sơ cũ sau, nên đứt giữa chừng chỉ thừa chứ không mất */
 export async function tachTrang(ids) {
-  const cu = S.hs, moi = hoSoMoi(cu.loai); moi.trang = cu.trang.filter(t => ids.includes(t.id)); moi.ten = dien(CHU.hoSo.phanTach, { ten: cu.ten });
-  const r = await sua(moi.id, () => {}, {}, moi); await sua(cu.id, h => { h.trang = h.trang.filter(t => !ids.includes(t.id)); }); chon(r); baoTin(); return r;
+  const cu = S.hs, cho1 = cu.trang.map((t, i) => [i, t]).filter(x => ids.includes(x[1].id)), moi = hoSoMoi(cu.loai); moi.trang = cu.trang.filter(t => ids.includes(t.id)); moi.ten = dien(CHU.hoSo.phanTach, { ten: cu.ten });
+  const r = await sua(moi.id, () => {}, {}, moi); await sua(cu.id, h => { h.trang = h.trang.filter(t => !ids.includes(t.id)); }); chon(r); baoTin();
+  return { hs: r, lai: async () => { await sua(cu.id, h => { cho1.forEach(([i, t]) => { if (!h.trang.some(x => x.id === t.id)) h.trang.splice(Math.min(i, h.trang.length), 0, t); }); }); await sua(moi.id, h => { h.trang = []; }); chon(S.ds.find(h => h.id === cu.id)); baoTin(); } };   // hồ sơ rỗng được dọn ở lần mở sau
 }
 /** Chép tài liệu còn ở trang quét cũ sang: từng trang một giao dịch, đứt giữa chừng thì lần sau chép tiếp, không thành hai bản */
 export async function chepVao(id, ten, luc, trang, tien) {

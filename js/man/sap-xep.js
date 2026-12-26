@@ -1,6 +1,6 @@
 import { CHU, dien } from '../chu.js';
 import { hinh } from '../hinh.js';
-import { S, nutLui, veBen, sach, bao, hoi, baoLoi } from '../khung.js';
+import { S, nutLui, veBen, sach, bao, hoi, baoLoi, xongNho, cho } from '../khung.js';
 import { keoThuTu } from '../keo.js';
 import { CO } from '../co.js';
 import { ganThu, theoDoi, suaHoSo, xoaTrang, tachTrang, trangMo, canXem, veLai, chon as moHoSo } from '../du-lieu.js';
@@ -32,20 +32,21 @@ export function ve(o) {
   } });
 
   /* ---------- bấm ---------- */
+  const tichTrang = k => k.forEach(id => xongNho(luoi.querySelector('[data-id="' + id + '"]')));
   const ids = () => S.hs.trang.filter(t => chon.has(t.id)).map(t => t.id);
   o.addEventListener('click', async e => {
     const a = e.target.closest('.o-trang'), b = e.target.closest('[data-v]');
     if (a) { if (keo.vuaKeo()) e.preventDefault(); else if (nhieu) { e.preventDefault(); const id = a.dataset.id; if (!chon.delete(id)) chon.add(id); ve1(); const k = luoi.querySelector('[data-id="' + id + '"]'); if (k) k.focus({ preventScroll: true }); } return; }
     if (!b) return; const v = b.dataset.v, k = ids();
-    try {
-      if (v === 'nhieu') { nhieu = !nhieu; chon.clear(); ve1(); }
-      else if (v === 'ten') { const ten = await hoi(T.doiTen, { nhap: S.hs.ten, nut: CHU.chung.luu }); if (ten) await suaHoSo(h => { h.ten = ten; }); }
+    await (['nhieu', 'ten', 'loc'].includes(v) ? f => f() : f => cho(b, f))(async () => { try {
+      if (v === 'nhieu') { nhieu = !nhieu; chon.clear(); ve1(); if (k.length) bao(dien(T.daBoChon, { n: k.length }), { chu: CHU.chung.hoanTac, lam: () => { nhieu = true; k.forEach(x => chon.add(x)); ve1(); } }); }
+      else if (v === 'ten') { const ten = await hoi(T.doiTen, { nhap: S.hs.ten, nut: CHU.chung.luu }); if (ten && ten !== S.hs.ten) { await suaHoSo(h => { h.ten = ten; }); xongNho(o.querySelector('[data-v=ten]')); } }
       else if (v === 'len' || v === 'xuong') await suaHoSo(h => { const i = h.trang.findIndex(t => t.id === k[0]), j = i + (v === 'len' ? -1 : 1); if (i < 0 || j < 0 || j >= h.trang.length) return false; [h.trang[i], h.trang[j]] = [h.trang[j], h.trang[i]]; });
-      else if (v === 'xoay') { await suaHoSo(h => { h.trang.forEach(t => { if (k.includes(t.id)) t.phan.forEach(p => { p.xoay = ((p.xoay || 0) + 1) % 4; }); }); }); veLai(k); }
-      else if (v === 'loc') { let l = ''; const nghe = x => { const n = x.target.closest('[data-loc]'); if (n) { l = n.dataset.loc; document.querySelector('.hop').close('1'); } }; document.addEventListener('click', nghe); await hoi(T.boLoc, { nut: CHU.chung.huy, huy: false, than: '<div class="ds-loc">' + [['mau', L.giuMau], ['xam', L.xam], ['den', L.denTrang], ['goc', L.anhGoc]].map(n => '<button type="button" class="nut phu" data-loc="' + n[0] + '">' + n[1] + '</button>').join('') + '</div>' }); document.removeEventListener('click', nghe); if (l) { await suaHoSo(h => { h.trang.forEach(t => { if (k.includes(t.id)) t.loc = l; }); }); veLai(k); if (l === 'den') bao(L.nhacDenTrang); } }
-      else if (v === 'tach') { const n = k.length; nhieu = false; chon.clear(); await tachTrang(k); bao(dien(T.daTach, { n })); }
+      else if (v === 'xoay') { await suaHoSo(h => { h.trang.forEach(t => { if (k.includes(t.id)) t.phan.forEach(p => { p.xoay = ((p.xoay || 0) + 1) % 4; }); }); }); await veLai(k); tichTrang(k); }
+      else if (v === 'loc') { let l = ''; const nghe = x => { const n = x.target.closest('[data-loc]'); if (n) { l = n.dataset.loc; document.querySelector('.hop').close('1'); } }; document.addEventListener('click', nghe); await hoi(T.boLoc, { nut: CHU.chung.huy, huy: false, than: '<div class="ds-loc">' + [['mau', L.giuMau], ['xam', L.xam], ['den', L.denTrang], ['goc', L.anhGoc]].map(n => '<button type="button" class="nut phu" data-loc="' + n[0] + '">' + n[1] + '</button>').join('') + '</div>' }); document.removeEventListener('click', nghe); if (l) { await suaHoSo(h => { h.trang.forEach(t => { if (k.includes(t.id)) t.loc = l; }); }); await veLai(k); tichTrang(k); if (l === 'den') bao(L.nhacDenTrang); } }
+      else if (v === 'tach') { const n = k.length; nhieu = false; chon.clear(); const { lai } = await tachTrang(k); bao(dien(T.daTach, { n }), { chu: CHU.chung.hoanTac, lam: () => lai().catch(baoLoi) }); }
       else if (v === 'xoa') { const n = S.hs.trang.findIndex(t => t.id === k[0]) + 1; chon.clear(); nhieu = false; const hs = S.hs, lai = await xoaTrang(k); bao(dien(k.length > 1 ? T.daXoaNhieu : T.daXoa, { n: k.length > 1 ? k.length : n }), { chu: CHU.chung.hoanTac, lam: () => lai().then(() => { if (!S.hs) moHoSo(S.ds.find(h => h.id === hs.id)); }, baoLoi) }); }
-    } catch (x) { baoLoi(x); }
+    } catch (x) { baoLoi(x); } });
   });
   // máy tính: rê chuột lên trang nào thì cột phải hiện trang đó
   o.addEventListener('pointerover', e => { const a = e.target.closest('[data-i]'); if (a && e.pointerType === 'mouse' && S.xem !== +a.dataset.i) { S.xem = +a.dataset.i; veBen(); } });

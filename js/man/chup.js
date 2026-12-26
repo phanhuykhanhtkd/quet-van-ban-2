@@ -1,8 +1,8 @@
 /* Màn chụp: ngắm, nhắc ánh sáng, tự chụp, hiệu ứng. Địa chỉ: #/chup/<kiểu 0..3>[/moi | /thay/<mã trang>] */
 import { CHU, dien } from '../chu.js';
 import { hinh } from '../hinh.js';
-import { bao, baoLoi, thayCho } from '../khung.js';
-import { S, themAnh, theoDoi, urlThu, chon, trangMo, cho } from '../du-lieu.js';
+import { bao, baoLoi, thayCho, hoi } from '../khung.js';
+import { S, themAnh, theoDoi, urlThu, chon, trangMo, cho, luuCaiDat } from '../du-lieu.js';
 import { goi } from '../may.js';
 import { boNgam } from '../tu-chup.js';
 const T = CHU.chup, KIEU = [T.lienTiep, T.motTrang, T.the, T.hoaDon], LOAI = ['cong-van', 'cong-van', 'the', 'hoa-don'], VONG = 251.4, DAI = 480;
@@ -11,11 +11,11 @@ const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; 
 let denBat = false;                                                  // Safari đọc lại trạng thái đèn sai nên tự nhớ
 
 export function ve(o, [k, viec, ma, net]) {
-  let kieu = KIEU[k] ? +k : 0, song = true, luong = null, hen = 0, ban = false, moi = true, m0 = null, dich = null, nay = null, dangQuet = false, daNhacNet = false;
+  let kieu = KIEU[k] ? +k : 0, song = true, luong = null, hen = 0, ban = false, moi = true, m0 = null, dich = null, nay = null, dangQuet = false;
   const thay = viec === 'thay' && S.hs ? S.hs.trang.findIndex(t => t.id === ma) : -1, bo = boNgam(); if (viec === 'moi') chon(null); if (thay >= 0) kieu = 1;
   const so = () => S.hs ? S.hs.trang.length : 0;
   o.innerHTML = '<header class="dau"><a class="nut-hinh" data-lui href="#/trang-chu" aria-label="' + T.dong + '">' + hinh('dong', 24, 2) + '</a><h1 tabindex="-1">' + (thay >= 0 ? dien(T.thayTrang, { n: thay + 1 }) : T.tieuDe) + '</h1><button class="nut-hinh nut-den" hidden aria-pressed="false" aria-label="' + T.den + '">' + hinh('den', 22, 1.9) + '</button></header>' +
-    '<div class="ngam"><video class="hinh-may" playsinline muted autoplay disablepictureinpicture></video><svg class="vien-giay" aria-hidden="true" preserveAspectRatio="xMidYMid slice" hidden><path class="mo" fill-rule="evenodd"/><path class="khung"/><path class="goc"/></svg><p class="nhac-tren" aria-live="polite" hidden></p><p class="nhac-duoi" hidden></p><i class="chop"></i><div class="dang-quet" hidden></div><div class="xin" hidden></div></div>' +
+    '<div class="ngam"><video class="hinh-may" playsinline muted autoplay disablepictureinpicture></video><svg class="vien-giay" aria-hidden="true" preserveAspectRatio="xMidYMid slice" hidden><path class="mo" fill-rule="evenodd"/><path class="khung"/><path class="goc"/></svg><p class="nhac-tren" aria-live="polite" hidden></p><p class="nhac-duoi" hidden></p><i class="chop"></i><i class="loe" hidden></i><div class="dang-quet" hidden></div><div class="xin" hidden></div></div>' +
     '<div class="kieu" role="group" aria-label="' + T.kieu + '"' + (thay >= 0 ? ' hidden' : '') + '>' + KIEU.map((t, i) => '<button data-k="' + i + '">' + t + '</button>').join('') + '</div>' +
     '<div class="hang-chup"><a class="chong" href="#/sap-xep"><i></i><img alt=""><b></b></a><button class="nut-chup" aria-label="' + T.chupTrang + '"><svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88"><circle cx="44" cy="44" r="40" class="v0"/><circle cx="44" cy="44" r="40" class="v1" transform="rotate(-90 44 44)"/><circle cx="44" cy="44" r="32" class="v2"/></svg></button><a class="nut-xong" href="#/sap-xep">' + CHU.chung.xong + '</a></div>';
   const $ = s => o.querySelector(s), v = $('video'), svg = $('.vien-giay'), tren = $('.nhac-tren'), duoi = $('.nhac-duoi'), vong1 = $('.v1'), chong = $('.chong'), quet = $('.dang-quet'), xin = $('.xin'), den = $('.nut-den');
@@ -26,7 +26,7 @@ export function ve(o, [k, viec, ma, net]) {
   const veVong = p => { vong1.style.strokeDasharray = VONG * p + ' ' + VONG; vong1.style.opacity = p ? 1 : 0; };
   let anhCuoi = '';
   async function veSo() {
-    const n = so(); chong.querySelector('b').textContent = n; chong.classList.toggle('khong', !n); chong.setAttribute('aria-label', dien(T.xemTrang, { n })); $('.nut-xong').setAttribute('href', n ? '#/sap-xep' : '#/trang-chu');
+    const n = so(), b = chong.querySelector('b'); if (b.textContent !== String(n)) { if (b.textContent && n && !giam()) b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], 260); b.textContent = n; } chong.classList.toggle('khong', !n); chong.setAttribute('aria-label', dien(T.xemTrang, { n })); $('.nut-xong').setAttribute('href', n ? '#/sap-xep' : '#/trang-chu');
     const t = n && S.hs.trang[n - 1]; if (!t || t.phan.some(p => p.cho)) return; const u = await urlThu(t.id), i = chong.querySelector('img');
     if (u && song && u !== anhCuoi) { anhCuoi = u; i.src = u; i.classList.remove('vet-nho'); if (!giam()) { void i.offsetWidth; i.classList.add('vet-nho'); } }
   }
@@ -49,7 +49,13 @@ export function ve(o, [k, viec, ma, net]) {
     if (!song) return tat(); try { localStorage.setItem('qv2-may-anh', '1'); } catch (e) { /* duyệt riêng tư */ }
     const tr = l.getVideoTracks()[0], kn = tr.getCapabilities ? tr.getCapabilities() : {}, cd = tr.getSettings ? tr.getSettings() : {}; tr.onended = () => { if (luong === l) hienXin(T.khongMo, true); };
     den.hidden = !kn.torch; denBat = false; den.setAttribute('aria-pressed', 'false'); o.dataset.may = v.videoWidth + 'x' + v.videoHeight + '@' + Math.round(cd.frameRate || 0);
-    moi = true; bo.datLai(); clearTimeout(hen); vongDo(); veKhung();
+    moi = true; bo.datLai(); clearTimeout(hen); vongDo(); veKhung(); hoiNet();
+  }
+  /** Máy ảnh trong trang không đạt 200 điểm ảnh/inch dù giấy đầy khung: hỏi một lần cho kiểu nhiều trang rồi nhớ, không báo ở từng trang */
+  async function hoiNet() {
+    const net = Math.round(Math.min(v.videoWidth, v.videoHeight) * 0.92 / 8.27 / 5) * 5; o.dataset.netMay = net; let da = true; try { da = !!localStorage.getItem('qv2-net-hoi'); } catch (e) { /* duyệt riêng tư */ } if (kieu || thay >= 0 || net >= 200 || da) return;
+    ban = true; const r = await hoi(T.netHoi, { nut: T.netUngDung, huy: false, than: '<p class="mo-nhat">' + dien(T.netMo, { n: net }) + '</p><button class="nut phu to" value="nhanh">' + T.netNhanh + '</button>' }); ban = false; if (r !== true && r !== 'nhanh') return; try { localStorage.setItem('qv2-net-hoi', '1'); } catch (e) { /* duyệt riêng tư */ }
+    if (r === true) { luuCaiDat({ netCao: true }); if (song) hienXin(T.ungDung + '.', false); }
   }
   function tat() { clearTimeout(hen); if (luong) { const l = luong; luong = null; l.getTracks().forEach(t => t.stop()); } v.srcObject = null; dich = nay = m0 = null; veVong(0); }
 
@@ -71,7 +77,6 @@ export function ve(o, [k, viec, ma, net]) {
       if (!ban && !dangQuet && v.videoWidth) {
         const n = khungNho(), c = manhNet(), m = await goi('ngam', { px: n.px, w: n.w, h: n.h, cat: c, moi }, [n.px.buffer, c.px.buffer]); moi = false; if (!song || !luong || ban) { hen = setTimeout(vongDo, 30); return; }
         const ngan = Math.min(v.videoWidth, v.videoHeight), can = Math.min(1654, ngan * 0.6); m0 = m; m.ti = n.h / n.w; m.nho = (kieu === 0 || kieu === 1) && m.tin && rongGiay(m.goc) < can;
-        if (!daNhacNet && ngan < 1500 && (kieu === 0 || kieu === 1)) { daNhacNet = true; if (!sessionStorage.qv2Net) { sessionStorage.qv2Net = 1; bao(T.netThap); } }
         const r = bo.xet(m, performance.now()), tu = S.chep.tuChup;
         dich = r.vien ? m.goc : null; svg.classList.toggle('chua-chac', r.vien === 'mo'); svg.classList.toggle('xong-roi', r.cau === 'daChup');
         nhac(tren, r.cau === 'tot' ? (choSau() ? T.matSau : tu ? T.daThay : T.bamTay) : r.cau === 'mep' && kieu === 2 ? (choSau() ? T.matSau : T.matTruoc) : T[r.cau]); nhac(duoi, r.phu ? (r.phu === 'duoi' ? T.bongDuoi : T.bongTren) : ''); den.classList.toggle('goi-y', r.cau === 'toi' && !denBat);
@@ -103,7 +108,7 @@ export function ve(o, [k, viec, ma, net]) {
   async function chup() {
     if (ban || dangQuet || !v.videoWidth) return; ban = true; const t0 = performance.now(), k = kieu, m = m0, nho = khungNho(); veVong(0); bo.daChup(m);
     try {
-      if (!giam()) $('.chop').animate([{ opacity: .55 }, { opacity: 0 }], 180);
+      const loe = $('.loe'); loe.hidden = false; setTimeout(() => { loe.hidden = true; }, 150); if (!giam()) $('.chop').animate([{ opacity: .35 }, { opacity: 0 }], 150);
       const mot = k === 1, hq = mot ? hieuUngPhang(nho, m) : bay(nho, m), b = await layAnh(), a = themAnh(b, { loai: LOAI[k], tuMay: true, thay: thay >= 0 ? ma : null, xem: mot });
       a.xong.catch(() => {}); await a.luu; veSo(); o.dataset.chup = Math.round(performance.now() - t0);
       if (mot) { const kq = await a.xong; o.dataset.xuLy = Math.round(performance.now() - t0); await (await hq).quet(kq.xem); if (song) thayCho('chinh-sua/' + (S.hs.trang.findIndex(t => t.id === kq.id) + 1)); return; }

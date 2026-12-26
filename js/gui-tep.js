@@ -11,5 +11,5 @@ export async function chiaSeKq(ds) { if (!chiaSeDuoc(ds)) return 'khong'; try { 
 /** Trả false khi máy đòi chạm lại (bảng chia sẻ chỉ mở được ngay sau một lần chạm) */
 export async function chiaSe(ds) { const k = await chiaSeKq(ds); if (k === 'khong') bao(T.khongChiaSe); return k !== 'cham'; }
 export function luuTep(f) {
-  const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); bao(T.daLuu);
+  const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }

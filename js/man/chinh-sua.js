@@ -1,7 +1,7 @@
 /* Màn chỉnh một trang: bộ lọc, thanh trượt, chỉnh góc, xoay, tẩy vết. Chỉ lưu thông số; ảnh gốc giữ nguyên. */
 import { CHU, dien } from '../chu.js';
 import { hinh } from '../hinh.js';
-import { nutLui, bao, hoi, baoLoi } from '../khung.js';
+import { nutLui, bao, hoi, baoLoi, xongNho, khoaNut } from '../khung.js';
 import { S, trangDu, suaHoSo, veLai } from '../du-lieu.js';
 import { docAnh } from '../kho.js';
 import { goi } from '../may.js';
@@ -85,15 +85,16 @@ export function ve(o, [n]) {
     if (e.target.closest('a[data-xong]') && che) { e.preventDefault(); if (che === 'goc') return viec('ap'); return ra(); }
     const b = e.target.closest('button'); if (!b) return; if (b === nutGoc) { goc = !goc; return ve1(); }
     if (b.dataset.l) { l.loc = b.dataset.l; goc = false; if (l.loc === 'den') bao(T.nhacDenTrang); ve1(); return luuLoc(); }
-    if (b.dataset.phan) { phan = +b.dataset.phan; return moGoc(); } if (b.dataset.v) viec(b.dataset.v);
+    if (b.dataset.phan) { phan = +b.dataset.phan; return moGoc(); } if (b.dataset.v) viec(b.dataset.v, b);
   });
-  async function viec(v) {
-    if (v === 'goc') moGoc(); else if (v === 'tay') moTay(); else if (v === 'xoay') luuTrang(t => { t.phan.forEach(p => { p.xoay = ((p.xoay || 0) + 1) % 4; }); });
+  async function viec(v, nut) { const mo = v === 'xoay' ? () => {} : khoaNut(nut); try { await lam(v, nut); } finally { mo(); } }                     // xoay liền tay thì lần bấm nào cũng tính
+  async function lam(v, nut) {
+    if (v === 'goc') moGoc(); else if (v === 'tay') moTay(); else if (v === 'xoay') { await luuTrang(t => { t.phan.forEach(p => { p.xoay = ((p.xoay || 0) + 1) % 4; }); }); xongNho(nut); }
     else if (v === 'ca') { q = [[0, 0], [1, 0], [1, 1], [0, 1]]; veGoc(); }
     else if (v === 'do') { const t = tim(), kq = await goi('doLai', { buf: await docAnh(t.phan[phan].anh) }); if (che !== 'goc') return; if (kq.tin) { q = kq.goc; veGoc(); } else bao(T.doKhongRa); }
-    else if (v === 'ap') { if (!loi(q)) return bao(T.gocCheo); const g = q, k = phan; ra(); if (JSON.stringify(g) !== JSON.stringify(tim().phan[k].goc) || (tim().phan[k].canhBao || []).some(y => y === 'mep' || y === 'goc')) await luuTrang(t => { const p = t.phan[k]; p.goc = g; p.canhBao = (p.canhBao || []).filter(y => y !== 'mep' && y !== 'goc'); }); }
-    else if (v === 'bo-net') { const t = tim(); if (!t.phan.some(p => (p.tay || []).length)) return; await luuTrang(k => { const p = k.phan.reduce((a, y) => ((y.tay || []).slice(-1)[0] || { luc: 0 }).luc > ((a.tay || []).slice(-1)[0] || { luc: 0 }).luc ? y : a); p.tay.pop(); }); }
-    else if (v === 'xong-tay') ra();
+    else if (v === 'ap') { if (!loi(q)) return bao(T.gocCheo); const g = q, k = phan; ra(); if (JSON.stringify(g) !== JSON.stringify(tim().phan[k].goc) || (tim().phan[k].canhBao || []).some(y => y === 'mep' || y === 'goc')) await luuTrang(t => { const p = t.phan[k]; p.goc = g; p.canhBao = (p.canhBao || []).filter(y => y !== 'mep' && y !== 'goc'); }); xongNho(o.querySelector('[data-v=goc]')); }
+    else if (v === 'bo-net') { const t = tim(); if (!t.phan.some(p => (p.tay || []).length)) return; await luuTrang(k => { const p = k.phan.reduce((a, y) => ((y.tay || []).slice(-1)[0] || { luc: 0 }).luc > ((a.tay || []).slice(-1)[0] || { luc: 0 }).luc ? y : a); p.tay.pop(); }); xongNho(nut); }
+    else if (v === 'xong-tay') { ra(); xongNho(o.querySelector('[data-v=tay]')); }
   }
   o.addEventListener('input', e => { const i = e.target; if (i.dataset.r) { i.nextElementSibling.textContent = i.value; l[i.dataset.r] = +i.value; goc = false; nhe = true; clearTimeout(hNet); hNet = setTimeout(() => { nhe = false; ve1(); }, 160); ve1(); } else if ('co' in i.dataset) { co = +i.value; i.nextElementSibling.textContent = co; } });
   o.addEventListener('change', e => { if (e.target.dataset.r) luuLoc(); else if ('tat' in e.target.dataset && e.target.checked) luuLoc(); });

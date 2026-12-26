@@ -1,79 +1,52 @@
-/* Màn Xuất tệp: PDF hoặc ảnh, theo ba mục đích. Trang được làm sẵn ở luồng nền nên số dung lượng là số thật của hồ sơ này. */
+/* Màn Xuất tệp: mở ra là thấy ngay chính tệp sẽ gửi (màn 12). Tệp bắt đầu tạo từ lúc mở màn; đổi mục đích hay tùy chọn thì tệp và hình xem trước đổi theo.
+ * Địa chỉ: #/xuat-tep hoặc #/xuat-tep/word */
 import { CHU, dien } from '../chu.js';
-import { S, dauMan, sach, bao, baoLoi } from '../khung.js';
+import { S, baoLoi, hoi, veLui, nghi, thayCho, viecThem } from '../khung.js';
 import { CO } from '../co.js';
 import { THU } from '../khuon.js';
-import { ganThu, suaHoSo, theoDoi } from '../du-lieu.js';
-import { lapXuat, dongGoi, motTep, DU_NET } from '../xuat.js';
-import { tenTep } from '../pdf.js';
+import { suaHoSo, theoDoi, trangMo, urlThu } from '../du-lieu.js';
+import { lapXuat, dongGoi, DU_NET } from '../xuat.js';
 import { tat } from '../may.js';
-import { chiaSe, luuTep, nang, choGui } from '../gui-tep.js';
-import { oMatKhau, docMatKhau } from '../mat-khau.js';
-const T = CHU.xuatTep, LOAI = [['pdf', T.pdf], ['anh', T.anh], ...(CO.word ? [['word', T.word]] : [])], MUC = [['luu', T.luuHoSo, T.luuHoSoMoTa], ['gui', T.guiZalo, T.guiZaloMoTa], ['in', T.inGiay, T.inGiayMoTa]];
+import { nang } from '../gui-tep.js';
+import { luongTep, sangMay } from '../luong-tep.js';
+import { oMatKhau, xetMatKhau } from '../mat-khau.js';
+const T = CHU.xuatTep, X = CHU.xemTep;
 export const can = () => S.hs && S.hs.trang.length;
+const conDoc = () => S.hs.trang.some(t => t.moi || t.phan.some(p => p.cho));
 export function ve(o, [dau]) {
-  const hs = S.hs.id, may = lapXuat(() => S.hs && S.hs.id === hs ? S.hs.trang : [], { doi: () => song && veSo() }); let song = true, loai = CO.word && dau === 'word' ? 'word' : 'pdf', thieu = -1, coBo = false, dang = false, san = null;
-  const chon = (k, chu, bat) => '<label class="chon">' + chu + '<input type="checkbox" name="' + k + '"' + (bat ? ' checked' : '') + '></label>';
-  o.innerHTML = dauMan(T.tieuDe) + '<div class="cuon"><div class="hang-ten"><img data-thu="' + S.hs.trang[0].id + '" alt="' + T.anhDau + '"><label>' + T.tenTep + '<input type="text" value="' + sach(S.hs.ten) + '" autocomplete="off" enterkeyhint="done"></label></div>' +
-    '<div class="doan" role="group" aria-label="' + T.loaiTep + '">' + LOAI.map(l => '<button data-t="' + l[0] + '">' + l[1] + '</button>').join('') + '</div>' +
-    '<fieldset class="khong-word"><legend>' + T.deLamGi + '</legend><div class="the ke">' + MUC.map((m, i) => '<label class="muc"><input type="radio" name="muc" value="' + m[0] + '"' + (i ? '' : ' checked') + '><span class="gian"><strong>' + m[1] + '</strong><small>' + m[2] + '</small></span><b data-nang="' + m[0] + '">' + T.dangTinh + '</b></label>').join('') + '</div></fieldset>' +
-    '<div class="do-net khong-word" aria-live="polite"></div>' + (CO.word ? '<div class="chi-word"><p class="ghi-chu">' + T.wordMoTa + '</p><p class="nho mo-nhat can-doc"></p><p class="nho mo-nhat">' + T.wordKhongGiu + '</p></div>' : '') + '<div class="the ke chi-pdf">' + (CO.timChu ? chon('timChu', T.timChu) + '<p class="nho mo-nhat can-doc" hidden></p>' : '') + chon('danhSo', T.danhSo) + chon('khoa', '<span>' + T.matKhau + THU + '</span>') + '<div class="o-khoa" hidden>' + oMatKhau() + '</div></div><p class="mo-nhat nho">' + T.phapLy + '</p></div>' +
-    '<div class="chan"></div>';
-  const $ = s => o.querySelector(s), chan = $('.chan'), net = $('.do-net'), ten = $('.hang-ten input');
-  const nutChia = () => dien(T.chiaSe, { ten: loai === 'anh' ? CHU.chuyenDoi.anhThuong : loai === 'word' ? T.word : T.pdf });
-  const mayDoc = () => import('../nhan-chu.js');
-  /** Đếm trang chưa lấy chữ để nói trước việc máy phải làm */
-  async function demThieu() {
-    if (!CO.timChu) return; const N = await mayDoc(); coBo = await N.daTai(); let n = 0; for (const t of S.hs.trang) if (!await N.chuTrang(t)) n++; if (!song) return; const lanDau = thieu < 0; thieu = n; if (lanDau && !n) $('[name=timChu]').checked = true;
-    veDoc(N);
+  if (CO.word && dau === 'word') { let bo = () => {}, het = false; import('../xuat-word.js').then(W => W.xuatWord(o, () => !het)).then(f => { bo = f; if (het) f(); }).catch(baoLoi); o.innerHTML = '<h1 class="an-chu" tabindex="-1">' + T.word + '</h1><div class="dang-dung"><div class="to-giay xam co-vet"><i class="vet-lam"><u></u></i></div><p>' + CHU.xemTep.dangTao + '</p></div>'; return () => { het = true; bo(); }; }
+  let song = true, daLam = 0; const hs = S.hs.id, may = lapXuat(() => S.hs && S.hs.id === hs ? S.hs.trang : [], { doi: () => { if (song && L) { L.veMuc(); o.dataset.net = (may.net() || []).map(d => d.dpi).join(); o.dataset.xong = may.daXong(); } } }), chon = { loai: 'pdf', danhSo: false, timChu: false, mk: '' }, N1 = () => import('../nhan-chu.js');
+  async function lam(tien, con) {
+    while (conDoc()) { tien({ buoc: 0, cau: T.choXuLy }); await nghi(120); con(); } const ds0 = S.hs.trang, san0 = may.daXong(), t0 = performance.now(); let chu = null;
+    if (chon.timChu && chon.loai === 'pdf') { const N = await N1(); try { chu = await N.docHet(ds0, (n, v) => tien({ buoc: 0, cau: dien(CHU.nhanDang.dangDoc, { n: Math.min(n + 1, ds0.length), tong: ds0.length }), k: (n + v) / ds0.length, n, tong: ds0.length, anh: (ds0[n] || ds0[0]).id })); } finally { N.dongMay(); } con(); }
+    const ds = await may.du((n, tong) => tien({ buoc: 0, cau: dien(may.chuyen ? T.dangXuatCham : T.dangXuat, { n: Math.min(n + 1, tong), tong }), k: n / tong, n, tong, anh: (ds0[n] || ds0[tong - 1]).id })); con();
+    tien({ buoc: 1, cau: chon.mk ? T.dangKhoa : undefined }); const { moiChu } = chu ? await import('../bo-cuc.js') : {}, ten = S.hs.ten, tep = await dongGoi(chu ? ds.map((d, i) => Object.assign({ chu: moiChu(chu[i].khoi) }, d)) : ds, { ten, loai: chon.loai, danhSo: chon.loai === 'pdf' && chon.danhSo, matKhau: chon.loai === 'pdf' ? chon.mk : '', tenTrang: n => dien(T.trangAnh, { ten, n }) }); con();
+    daLam = ds.length; o.dataset.xuat = [ds.length, Math.round(performance.now() - t0), san0, may.motLuong ? 1 : 2].join('|'); return { ten, tep, mk: chon.loai === 'pdf' ? chon.mk : '' };
   }
-  function veDoc(N) { const h = thieu > 0 ? dien(T.canDoc, { n: thieu }) + (coBo ? '' : ' ' + dien(CHU.nhanDang.lanDau, { n: nang(N.NANG_TAI) })) : ''; o.querySelectorAll('.can-doc').forEach(e => { e.textContent = h; e.hidden = !h || !e.closest('.chi-word') && !tick('timChu'); }); }
-  function veChan() {
-    chan.innerHTML = dang ? '<div class="tien-do"><p aria-live="polite"></p><div class="thanh-tien"><i></i></div></div><button class="nut phu to" data-v="dung">' + T.dung + '</button>'
-      : '<button class="nut chinh to" data-v="chia">' + nutChia() + '</button><button class="nut phu" data-v="luu">' + T.luuTep + '</button>' + (CO.guiMay ? '<button class="nut phu" data-v="may">' + T.guiMay + '</button>' : '');
-    o.querySelectorAll('.cuon input,.cuon button').forEach(e => { e.disabled = dang; });
+  /** Độ nét chỉ nhắc khi lưu hồ sơ hoặc in, một lần cho cả hồ sơ, không kể lể từng trang */
+  function kiem(kq, N, muc) {
+    const net = may.net() || [], it = net.length ? net.reduce((a, b) => b.dpi < a.dpi ? b : a) : null, mo = S.hs.trang.findIndex(trangMo), ra = [];
+    if (muc === 'gui') ra.push({ ok: true, chu: dien(X.khongLink, { ten: chon.loai === 'anh' ? CHU.chuyenDoi.anhThuong : T.pdf }) }); else if (it) { const du = it.dpi >= DU_NET, mau = S.hs.trang.every(t => t.loc === 'mau' || t.loc === 'goc'); ra.push(du ? { ok: true, chu: muc === 'in' ? X.inDung : dien(mau ? X.duNetMau : X.duNet, { n: DU_NET }) } : { ok: false, chu: dien(muc === 'in' ? X.netIn : X.netLuu, { net: it.dpi }), trang: it.n - 1, nut: { chu: dien(T.chupLai, { n: it.n }), href: '#/chup/1/thay/' + it.id + '/net' } }); }
+    if (mo >= 0) ra.push({ ok: false, chu: dien(X.trangMo, { n: mo + 1 }), trang: mo }); if (chon.mk) ra.push({ ok: true, chu: X.coKhoa }); return ra;
   }
-  function veSo() {
-    for (const [m] of MUC) { const n = may.nang(m), e = $('[data-nang=' + m + ']'), chu = n ? n.dung ? nang(n.byte) : dien(T.khoang, { n: nang(n.byte) }) : T.dangTinh; if (e.textContent !== chu) e.textContent = chu; }
-    const ds = may.net(); let h = ''; if (ds && ds.length) {
-      const it = Math.min(...ds.map(d => d.dpi)), kem = ds.filter(d => d.dpi < DU_NET), luu = may.muc === 'luu';
-      if (luu && !kem.length) h = '<p class="ghi-chu dat">' + dien(T.duNet, { n: it >= DU_NET ? Math.floor(it / 10) * 10 : it }) + '</p>';
-      else if (luu) h = '<div class="nhac cot"><p><b>' + T.thieuNet + '</b> ' + kem.slice(0, 6).map(d => dien(T.trangNet, { n: d.n, net: d.dpi })).join(', ') + (kem.length > 6 ? ' ' + dien(T.vaThem, { n: kem.length - 6 }) : '') + '. ' + dien(T.canNet, { n: DU_NET }) + '</p><a class="nut-lien" href="#/chup/1/thay/' + kem[0].id + '/net">' + dien(T.chupLai, kem[0]) + '</a></div>';
-      else h = '<p class="mo-nhat nho">' + dien(T.netThapNhat, { n: it }) + '</p>';
-    } if (net.dataset.h !== h) { net.dataset.h = h; net.innerHTML = h; }
-    o.dataset.net = ds ? ds.map(d => d.dpi).join() : ''; o.dataset.xong = may.daXong();
+  async function tuyChon() {
+    const o1 = (k, chu, bat) => '<label class="chon"><span>' + chu + '</span><input type="checkbox" name="' + k + '"' + (bat ? ' checked' : '') + '></label>', N = await N1(); let thieu = 0, loai = chon.loai; for (const t of S.hs.trang) if (!await N.chuTrang(t)) thieu++; const coBo = await N.daTai(), can = thieu ? dien(T.canDoc, { n: thieu }) + (coBo ? '' : ' ' + dien(CHU.nhanDang.lanDau, { n: nang(N.NANG_TAI) })) : '';
+    const LOAI = [['pdf', T.pdf], ['anh', T.anh], ...(CO.word ? [['word', T.word]] : [])], bam = e => { const h = document.querySelector('.hop'); if (!h) return; const b = e.target.closest('[data-t]'); if (b) { loai = b.dataset.t; h.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); } const m = h.querySelector('[name=khoa]'), c = h.querySelector('[name=timChu]'); h.querySelector('.chi-pdf').hidden = loai !== 'pdf'; h.querySelector('.o-khoa').hidden = !m.checked; h.querySelector('.can-doc').hidden = !can || !c.checked; }; document.addEventListener('click', bam);
+    let moi = null; const r = await hoi(X.tuyChon, { nut: CHU.chung.xong, nham: true, xet: h => { const k = n => h.querySelector('[name=' + n + ']').checked; moi = { loai, danhSo: k('danhSo'), timChu: k('timChu'), mk: '' }; if (loai === 'pdf' && k('khoa')) { const x = xetMatKhau(h.querySelector('.o-khoa')); if (x.sai) { x.o.focus(); return x.sai; } moi.mk = x.mk; } return ''; },
+      than: '<div class="doan" role="group" aria-label="' + T.loaiTep + '">' + LOAI.map(l => '<button type="button" data-t="' + l[0] + '" aria-pressed="' + (l[0] === loai) + '">' + l[1] + '</button>').join('') + '</div><div class="chi-pdf"' + (loai === 'pdf' ? '' : ' hidden') + '><div class="ke">' + o1('timChu', T.timChu, chon.timChu) + '<p class="nho mo-nhat can-doc" hidden>' + can + '</p>' + o1('danhSo', T.danhSo, chon.danhSo) + o1('khoa', T.matKhau + THU, !!chon.mk) + '</div><div class="o-khoa"' + (chon.mk ? '' : ' hidden') + '>' + oMatKhau() + '</div></div><p class="mo-nhat nho">' + T.phapLy + '</p>' });
+    document.removeEventListener('click', bam); if (r !== true || !moi || !song) return false; if (moi.loai === 'word') { thayCho('xuat-tep/word'); return false; }
+    if (moi.loai === 'pdf' && moi.timChu && !chon.timChu) { const ds = []; for (const t of S.hs.trang) if (!await N.chuTrang(t)) ds.push(t); if (ds.length && !await (await import('../hoi-mo.js')).hoiMo(ds) || !song) return false; }
+    const doi = JSON.stringify(moi) !== JSON.stringify(chon); Object.assign(chon, moi); return doi;
   }
-  const tick = k => { const e = $('[name=' + k + ']'); return !!e && e.checked; };
-  /** kieu: chia | luu | may */
-  async function xuat(kieu) {
-    if (dang) return; if (S.hs.trang.some(t => t.moi || t.phan.some(p => p.cho))) return bao(T.conCho);
-    const mk = loai === 'pdf' && tick('khoa') ? docMatKhau($('.o-khoa')) : ''; if (mk === null) return;
-    const tuy = { ten: ten.value.trim() || S.hs.ten, loai, danhSo: loai === 'pdf' && tick('danhSo'), matKhau: mk, timChu: loai === 'pdf' && tick('timChu') }, k = JSON.stringify([tuy, may.muc, S.hs.sua]);
-    if (!san || san.k !== k) {
-      if (loai === 'word' || tuy.timChu) { const N = await mayDoc(), can = []; for (const t of S.hs.trang) if (!await N.chuTrang(t)) can.push(t); if (can.length && !await (await import('../hoi-mo.js')).hoiMo(can) || !song || dang) return; }
-      dang = true; veChan(); const p = chan.querySelector('p'), th = chan.querySelector('i'), t0 = performance.now(), san0 = may.daXong();
-      try {
-        const bao1 = (c, k) => { if (p.textContent !== c) p.textContent = c; th.style.transform = 'scaleX(' + k + ')'; }, doc = async () => { const N = await mayDoc(); try { const r = await N.docHet(S.hs.trang, (n, v) => { if (dang) bao1(dien(CHU.nhanDang.dangDoc, { n: Math.min(n + 1, S.hs.trang.length), tong: S.hs.trang.length }), (n + v) / S.hs.trang.length); }); thieu = 0; veDoc(N); return r; } finally { N.dongMay(); } };
-        const { moiChu } = tuy.timChu ? await import('../bo-cuc.js') : {}, chu = loai === 'word' || tuy.timChu ? await doc() : null; if (!dang) throw new Error('dung');
-        if (loai === 'word') { const W = await import('../docx.js'); san = { k, tep: [new File(W.taoDocx(chu.map(c => c.khoi), { ghiChu: T.wordGhiChu }), tenTep(tuy.ten, 'docx'), { type: W.KIEU_WORD })], ten: tuy.ten }; }
-        else {
-        const ds = await may.du((n, tong) => { const c = dien(may.chuyen ? T.dangXuatCham : T.dangXuat, { n: Math.min(n + 1, tong), tong }); if (p.textContent !== c) p.textContent = c; th.style.transform = 'scaleX(' + n / tong + ')'; });
-        if (mk) p.textContent = T.dangKhoa; const tep = await dongGoi(chu ? ds.map((d, i) => Object.assign({ chu: moiChu(chu[i].khoi) }, d)) : ds, Object.assign({ tenTrang: n => dien(T.trangAnh, { ten: tuy.ten, n }) }, tuy)); if (!song) return; if (!dang) throw new Error('dung'); san = { k, tep, ten: tuy.ten }; o.dataset.xuat = [ds.length, Math.round(performance.now() - t0), san0, may.motLuong ? 1 : 2].join('|'); } if (!song) return;
-      } catch (e) { if (song) { dang = false; veChan(); e.message === 'dung' ? bao(T.daDung) : baoLoi(e); } return; }
-      dang = false; veChan();
-    }
-    if (kieu === 'may') { choGui.ds = san.tep; location.hash = '#/gui-may-tinh'; return; }
-    if (kieu === 'luu') return luuTep(await motTep(san.tep, san.ten));
-    if (!await chiaSe(san.tep)) bao(dien(T.sanSang, { nut: nutChia() }));
+  /** Trang trắng: xem trên ảnh nhỏ đã có sẵn, khỏi giải nén lại cả tệp. Số trang tệp khác số trang hồ sơ thì trả null để đọc từ chính tệp */
+  async function trangTrang(i, n) {
+    if (chon.loai !== 'pdf' || S.hs.trang.length !== n) return null; const u = await urlThu(S.hs.trang[i].id); if (!u) return null; const a = new Image(); a.src = u; await a.decode(); const c = document.createElement('canvas'); c.width = 90; c.height = Math.max(1, Math.round(90 * a.naturalHeight / a.naturalWidth)); const x = c.getContext('2d'); x.drawImage(a, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let k = 0; for (let j = 0; j < d.length; j += 4) if (d[j] + d[j + 1] + d[j + 2] < 600) k++; return k < d.length / 4 * 0.0012;
   }
-  o.addEventListener('click', e => {
-    const b = e.target.closest('[data-t]'), v = e.target.closest('[data-v]'); if (b) { loai = b.dataset.t; veLoai(); veChan(); }
-    if (v) { if (v.dataset.v === 'dung') { dang = false; may.dungLai(); mayDoc().then(N => N.dongMay()); tat('pdf'); veChan(); } else xuat(v.dataset.v).catch(baoLoi); }
-  });
-  o.addEventListener('change', e => {
-    const i = e.target; if (i.name === 'muc') may.chon(i.value); else if (i.name === 'timChu') { mayDoc().then(veDoc); } else if (i.name === 'khoa') { $('.o-khoa').hidden = !i.checked; if (i.checked) $('.o-khoa input').focus(); }
-    else if (i === ten) { const v = i.value.trim(); if (v) suaHoSo(h => { h.ten = v; }).catch(baoLoi); else i.value = S.hs.ten; }
-  });
-  const veLoai = () => { o.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === loai)); $('.chi-pdf').hidden = loai !== 'pdf'; o.querySelectorAll('.khong-word').forEach(e => { e.hidden = loai === 'word'; }); if (CO.word) $('.chi-word').hidden = loai !== 'word'; };
-  veLoai(); veChan(); ganThu(o); demThieu().catch(() => {}); const thoi = theoDoi(() => { if (S.hs) may.tiep(); }); return () => { song = false; may.thoi(); thoi(); };
+  const soMuc = m => { const n = may.nang(m); return !n ? T.dangTinh : n.dung ? nang(n.byte) : dien(T.khoang, { n: nang(n.byte) }); };
+  let L = null; L = luongTep(o, {
+    ten: S.hs.ten, doiTen: async t => { await suaHoSo(h => { h.ten = t; }); return 'lam-lai'; }, lam, buoc: [X.bLamNet, X.bGhep, X.bKiem], dung: async () => { may.dungLai(); tat('pdf'); (await N1()).dongMay(); }, muc: [['luu', T.luuHoSo], ['gui', T.guiZalo], ['in', T.inGiay]].map(([k, chu]) => ({ k, chu, phu: () => soMuc(k) })), mucDau: may.muc, chonMuc: m => may.chon(m), tuyChon, kiem, trong: trangTrang, ghiChu: T.phapLy, lui: () => veLui(),
+    tiep: () => [...(CO.guiMay ? [{ chu: T.guiMay, hinh: 'mayTinh', lam: sangMay }] : []), ...(CO.word ? [{ chu: X.themWord, hinh: 'nhanDang', lam: () => { location.hash = '#/xuat-tep/word'; } }] : [])], khac: { chu: X.quetMoi, lam: () => { location.hash = '#/chup/0/moi'; } }
+  }); /* Còn ảnh đang thêm dở mà đã mở xem trước: thêm xong thì làm lại tệp cho đủ trang */
+  const thoi = theoDoi(() => { if (!S.hs) return; may.tiep(); if (daLam && !conDoc() && !viecThem.dang && o.dataset.tep === 'xem' && !L.dangLam && S.hs.trang.length !== daLam) { daLam = 0; L.lamLai(); } }); return () => { song = false; may.thoi(); thoi(); L.dong(); };
 }

@@ -37,6 +37,7 @@ const VE = {
   xuong: '<path d="M12 4v15M6 13l6 6 6-6"/>',
   loc: '<circle cx="9" cy="9" r="5"/><circle cx="15" cy="9" r="5"/><circle cx="12" cy="15" r="5"/>',
   tichO: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  chuY: '<path d="M12 4L2.500 20h19zM12 10v4.500M12 17.300v.2"/>',
   baCham: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g>'
 };
 /** Biểu tượng ten, cạnh co điểm ảnh, nét dày net */
